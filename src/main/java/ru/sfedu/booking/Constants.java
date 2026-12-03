@@ -29,6 +29,29 @@ public final class Constants {
     public static final String MONGO_TEST_COLLECTION = "mongo.test.collection";
     public static final String MONGO_TIMEOUT_MS = "mongo.timeout";
 
+    public static final String DEFAULT_ACTOR = "system";
+    public static final String MONGO_URI_TEMPLATE = "mongodb://%s:%d/?serverSelectionTimeoutMS=%d";
+    public static final String MONGO_PING_COMMAND = "ping";
+
+    public static final String HISTORY_FIELD_ID = "_id";
+    public static final String HISTORY_FIELD_CLASS_NAME = "className";
+    public static final String HISTORY_FIELD_CREATED_DATE = "createdDate";
+    public static final String HISTORY_FIELD_ACTOR = "actor";
+    public static final String HISTORY_FIELD_METHOD_NAME = "methodName";
+    public static final String HISTORY_FIELD_OBJECT = "object";
+    public static final String HISTORY_FIELD_STATUS = "status";
+
+    public static final String JSON_USER_TYPE_PROPERTY = "userType";
+    public static final String JSON_USER_TYPE_CLIENT = "Client";
+    public static final String JSON_USER_TYPE_ADMIN = "Admin";
+    public static final String JSON_FIELD_CLIENT = "client";
+    public static final String JSON_FIELD_BOOKINGS = "bookings";
+    public static final String JSON_REF_BOOKING_PAYMENT = "bookingPayment";
+    public static final String JSON_REF_BOOKING_REVIEW = "bookingReview";
+    public static final String JSON_REF_PAYMENT_REFUND = "paymentRefund";
+    public static final String JSON_REF_PAYMENT_INVOICE = "paymentInvoice";
+    public static final String JSON_REF_ROOM_SLOTS = "roomSlots";
+
     private Constants() {
     }
 }
