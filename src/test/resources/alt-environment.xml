@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<environment>
+    <planets>
+        <item>Меркурий</item>
+        <item>Юпитер</item>
+        <item>Нептун</item>
+    </planets>
+    <months>
+        <item key="1">Январь</item>
+        <item key="6">Июнь</item>
+        <item key="12">Декабрь</item>
+    </months>
+    <mongo>
+        <host>127.0.0.1</host>
+    </mongo>
+</environment>

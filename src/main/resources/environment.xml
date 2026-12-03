@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<environment>
+    <planets>
+        <item>Земля</item>
+        <item>Сатурн</item>
+        <item>Марс</item>
+        <item>Венера</item>
+    </planets>
+    <months>
+        <item key="1">Январь</item>
+        <item key="2">Февраль</item>
+        <item key="3">Март</item>
+        <item key="4">Апрель</item>
+        <item key="5">Май</item>
+        <item key="6">Июнь</item>
+        <item key="7">Июль</item>
+        <item key="8">Август</item>
+        <item key="9">Сентябрь</item>
+        <item key="10">Октябрь</item>
+        <item key="11">Ноябрь</item>
+        <item key="12">Декабрь</item>
+    </months>
+    <mongo>
+        <host>localhost</host>
+        <port>27017</port>
+        <database>booking_history</database>
+        <collection>history</collection>
+        <test>
+            <database>booking_history_test</database>
+            <collection>history_test</collection>
+        </test>
+        <timeout>2000</timeout>
+    </mongo>
+</environment>
