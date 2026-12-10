@@ -1,14 +1,18 @@
 package ru.sfedu.booking.dataprovider;
 
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.apache.log4j.Logger;
 
@@ -189,5 +193,103 @@ public abstract class AbstractFileDataProvider implements IDataProvider {
     public List<Room> getAllRecords() {
         log.debug("getAllRecords[0]: start");
         return readAll();
+    }
+
+    @Override
+    public long uploadFile(String fileName) {
+        log.debug("uploadFile[0]: start, fileName = " + fileName);
+        checkNotNull(fileName, Constants.ARGUMENT_FILE_NAME);
+        Path path = toPath(fileName);
+        if (Files.isDirectory(path)) {
+            String message = String.format(Constants.ERROR_NOT_A_FILE, fileName);
+            log.error("uploadFile[1]: " + message);
+            throw new DataSourceException(message);
+        }
+        if (Files.exists(path) && !Files.isReadable(path)) {
+            String message = String.format(Constants.ERROR_FILE_NOT_READABLE, fileName);
+            log.error("uploadFile[2]: " + message);
+            throw new DataSourceException(message);
+        }
+        FileInputStream stream = null;
+        try {
+            stream = new FileInputStream(path.toFile());
+            long size = stream.readAllBytes().length;
+            log.info("uploadFile[3]: file loaded, bytes = " + size);
+            return size;
+        } catch (FileNotFoundException e) {
+            String message = String.format(Constants.ERROR_FILE_NOT_FOUND, fileName);
+            log.error("uploadFile[4]: " + message + ": " + e.getMessage());
+            throw new DataSourceException(message, e);
+        } catch (IOException e) {
+            String message = String.format(Constants.ERROR_IO, fileName);
+            log.error("uploadFile[5]: " + message + ": " + e.getMessage());
+            throw new DataSourceException(message, e);
+        } finally {
+            if (stream != null) {
+                try {
+                    stream.close();
+                    log.debug("uploadFile[6]: stream closed");
+                } catch (IOException e) {
+                    log.error("uploadFile[7]: " + String.format(Constants.ERROR_CLOSE_FILE, fileName) + ": " + e.getMessage());
+                }
+            }
+        }
+    }
+
+    private DataSourceException ruleViolation(int record, String field, Object value) {
+        String message = String.format(Constants.ERROR_RECORD_VALUE, record, field, value);
+        log.error("ruleViolation[0]: " + message);
+        return new DataSourceException(message);
+    }
+
+    @Override
+    public int validateRecords() {
+        log.debug("validateRecords[0]: start, file = " + filePath);
+        List<Room> rooms = readAll();
+        Set<Long> ids = new HashSet<>();
+        for (int i = 0; i < rooms.size(); i++) {
+            Room room = rooms.get(i);
+            int record = i + 1;
+            if (room.getId() == null || room.getId() <= 0) {
+                throw ruleViolation(record, Constants.ROOM_FIELD_ID, room.getId());
+            }
+            if (!ids.add(room.getId())) {
+                String message = String.format(Constants.ERROR_DUPLICATE_ID, record, Constants.ROOM_FIELD_ID, room.getId());
+                log.error("validateRecords[1]: " + message);
+                throw new DataSourceException(message);
+            }
+            if (room.getName() == null || room.getName().isBlank()) {
+                throw ruleViolation(record, Constants.ROOM_FIELD_NAME, room.getName());
+            }
+            if (room.getCapacity() <= 0) {
+                throw ruleViolation(record, Constants.ROOM_FIELD_CAPACITY, room.getCapacity());
+            }
+            if (room.getHourlyRate() == null || room.getHourlyRate().signum() < 0) {
+                throw ruleViolation(record, Constants.ROOM_FIELD_HOURLY_RATE, room.getHourlyRate());
+            }
+            if (room.getStatus() == null) {
+                throw ruleViolation(record, Constants.ROOM_FIELD_STATUS, room.getStatus());
+            }
+            log.debug("validateRecords[2]: record " + record + " is valid, id = " + room.getId());
+        }
+        log.info("validateRecords[3]: all records are valid, count = " + rooms.size());
+        return rooms.size();
+    }
+
+    @Override
+    public void validateRecordCount(int expectedCount) {
+        log.debug("validateRecordCount[0]: start, expected = " + expectedCount);
+        if (expectedCount < 0) {
+            String message = String.format(Constants.ERROR_NEGATIVE_COUNT, expectedCount);
+            log.error("validateRecordCount[1]: " + message);
+            throw new DataSourceException(message);
+        }
+        int actual = readAll().size();
+        if (actual != expectedCount) {
+            String message = String.format(Constants.ERROR_RECORD_COUNT, filePath, expectedCount, actual);
+            log.error("validateRecordCount[2]: " + message);
+            throw new DataSourceException(message);
+        }
+        log.info("validateRecordCount[3]: record count is correct: " + actual);
     }
 }

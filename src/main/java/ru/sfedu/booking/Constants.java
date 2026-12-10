@@ -83,9 +83,17 @@ public final class Constants {
     public static final String ERROR_FORMAT = "Wrong format of file %s: %s";
     public static final String ERROR_RECORD_VALUE = "Record %d, field %s: wrong value '%s'";
     public static final String ERROR_COLUMN_COUNT = "Record %d: expected %d columns, found %d";
+    public static final String ERROR_FILE_NOT_FOUND = "File not found or cannot be opened: %s";
+    public static final String ERROR_NOT_A_FILE = "Path is not a regular file: %s";
+    public static final String ERROR_FILE_NOT_READABLE = "File is not readable: %s";
+    public static final String ERROR_CLOSE_FILE = "Cannot close file %s";
+    public static final String ERROR_DUPLICATE_ID = "Record %d, field %s: duplicate value '%s'";
+    public static final String ERROR_RECORD_COUNT = "File %s: expected %d records, found %d";
+    public static final String ERROR_NEGATIVE_COUNT = "Expected record count must not be negative: %d";
 
     public static final String ARGUMENT_ROOM = "room";
     public static final String ARGUMENT_PATH = "path";
+    public static final String ARGUMENT_FILE_NAME = "fileName";
 
     private Constants() {
     }

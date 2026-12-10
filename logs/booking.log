@@ -3542,3 +3542,101 @@
 12.10:21.16.07 ERROR	ru.sfedu.booking.utils.CollectionUtils:27 - filter[1]: items list is null, returning empty list
 12.10:21.16.07 DEBUG	ru.sfedu.booking.service.RoomService:28 - getAvailableRooms[1]: room ids = []
 12.10:21.16.07  INFO	ru.sfedu.booking.service.RoomService:29 - getAvailableRooms[2]: available rooms count = 0
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit16614815232352970340/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit16614815232352970340/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:281 - validateRecordCount[0]: start, expected = 3
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit16614815232352970340/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit16614815232352970340/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:71 - readRecords[3]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:78 - readAll[1]: records read = 2
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:290 - validateRecordCount[2]: File /tmp/junit16614815232352970340/rooms.csv: expected 3 records, found 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit10110838627279841129/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit10110838627279841129/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:247 - validateRecords[0]: start, file = /tmp/junit10110838627279841129/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit10110838627279841129/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit10110838627279841129/rooms.csv
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.DataProviderCsv:57 - readRecords[1]: wrong header: Wrong format of file /tmp/junit10110838627279841129/rooms.csv: null
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit245647373571273133/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit245647373571273133/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:247 - validateRecords[0]: start, file = /tmp/junit245647373571273133/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit245647373571273133/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit245647373571273133/rooms.csv
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.RoomFields:45 - wrongValue[0]: Record 2, field capacity: wrong value 'много'
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit12397907647312579259/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit12397907647312579259/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:200 - uploadFile[0]: start, fileName = /tmp/junit12397907647312579259/rooms.csv
+12.10:21.23.10  INFO	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:217 - uploadFile[3]: file loaded, bytes = 340
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:231 - uploadFile[6]: stream closed
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit3834741742488651437/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit3834741742488651437/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:247 - validateRecords[0]: start, file = /tmp/junit3834741742488651437/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit3834741742488651437/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit3834741742488651437/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:71 - readRecords[3]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:78 - readAll[1]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:273 - validateRecords[2]: record 1 is valid, id = 1
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:241 - ruleViolation[0]: Record 2, field hourlyRate: wrong value '-5.00'
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit2541917502898764478/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit2541917502898764478/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:247 - validateRecords[0]: start, file = /tmp/junit2541917502898764478/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit2541917502898764478/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit2541917502898764478/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:71 - readRecords[3]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:78 - readAll[1]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:273 - validateRecords[2]: record 1 is valid, id = 1
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:273 - validateRecords[2]: record 2 is valid, id = 2
+12.10:21.23.10  INFO	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:275 - validateRecords[3]: all records are valid, count = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit8986699959485038968/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit8986699959485038968/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:200 - uploadFile[0]: start, fileName = /tmp/junit8986699959485038968
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:205 - uploadFile[1]: Path is not a regular file: /tmp/junit8986699959485038968
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit10100453877165184730/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit10100453877165184730/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:200 - uploadFile[0]: start, fileName = /tmp/junit10100453877165184730/missing-rooms.csv
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:221 - uploadFile[4]: File not found or cannot be opened: /tmp/junit10100453877165184730/missing-rooms.csv: /tmp/junit10100453877165184730/missing-rooms.csv (Нет такого файла или каталога)
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:247 - validateRecords[0]: start, file = /tmp/junit10100453877165184730/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit10100453877165184730/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit10100453877165184730/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:71 - readRecords[3]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:78 - readAll[1]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:273 - validateRecords[2]: record 1 is valid, id = 1
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:241 - ruleViolation[0]: Record 2, field hourlyRate: wrong value '-5.00'
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:281 - validateRecordCount[0]: start, expected = 5
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit10100453877165184730/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit10100453877165184730/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:71 - readRecords[3]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:78 - readAll[1]: records read = 2
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:290 - validateRecordCount[2]: File /tmp/junit10100453877165184730/rooms.csv: expected 5 records, found 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit2592012409269456446/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit2592012409269456446/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:200 - uploadFile[0]: start, fileName = /tmp/junit2592012409269456446/missing-rooms.csv
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:221 - uploadFile[4]: File not found or cannot be opened: /tmp/junit2592012409269456446/missing-rooms.csv: /tmp/junit2592012409269456446/missing-rooms.csv (Нет такого файла или каталога)
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit3922227150317925721/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit3922227150317925721/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:281 - validateRecordCount[0]: start, expected = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit3922227150317925721/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit3922227150317925721/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:71 - readRecords[3]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:78 - readAll[1]: records read = 2
+12.10:21.23.10  INFO	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:293 - validateRecordCount[3]: record count is correct: 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit15936093633234215992/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit15936093633234215992/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:247 - validateRecords[0]: start, file = /tmp/junit15936093633234215992/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit15936093633234215992/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit15936093633234215992/rooms.csv
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.RoomFields:45 - wrongValue[0]: Record 2, field status: wrong value 'OPEN'
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit13215061617612043614/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit13215061617612043614/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:247 - validateRecords[0]: start, file = /tmp/junit13215061617612043614/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit13215061617612043614/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit13215061617612043614/rooms.csv
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.DataProviderCsv:57 - readRecords[1]: wrong header: Wrong format of file /tmp/junit13215061617612043614/rooms.csv: [это не файл с помещениями]
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:32 - AbstractFileDataProvider[0]: file = /tmp/junit8957855314433927743/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:47 - DataProviderCsv[1]: created with path /tmp/junit8957855314433927743/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:247 - validateRecords[0]: start, file = /tmp/junit8957855314433927743/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:75 - readAll[0]: start, file = /tmp/junit8957855314433927743/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:52 - readRecords[0]: start, file = /tmp/junit8957855314433927743/rooms.csv
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.DataProviderCsv:71 - readRecords[3]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:78 - readAll[1]: records read = 2
+12.10:21.23.10 DEBUG	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:273 - validateRecords[2]: record 1 is valid, id = 1
+12.10:21.23.10 ERROR	ru.sfedu.booking.dataprovider.AbstractFileDataProvider:258 - validateRecords[1]: Record 2, field id: duplicate value '1'
