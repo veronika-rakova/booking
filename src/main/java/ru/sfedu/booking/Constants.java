@@ -52,6 +52,41 @@ public final class Constants {
     public static final String JSON_REF_PAYMENT_INVOICE = "paymentInvoice";
     public static final String JSON_REF_ROOM_SLOTS = "roomSlots";
 
+    public static final String DATA_CSV_PATH = "data.csv.path";
+    public static final String DATA_XML_PATH = "data.xml.path";
+
+    public static final String ROOM_FIELD_ID = "id";
+    public static final String ROOM_FIELD_NAME = "name";
+    public static final String ROOM_FIELD_DESCRIPTION = "description";
+    public static final String ROOM_FIELD_CAPACITY = "capacity";
+    public static final String ROOM_FIELD_FLOOR = "floor";
+    public static final String ROOM_FIELD_BUILDING = "building";
+    public static final String ROOM_FIELD_HOURLY_RATE = "hourlyRate";
+    public static final String ROOM_FIELD_STATUS = "status";
+    public static final String ROOM_FIELD_AREA_SQM = "areaSqm";
+    public static final String ROOM_FIELD_HAS_PROJECTOR = "hasProjector";
+    public static final String ROOM_FIELD_HAS_WHITEBOARD = "hasWhiteboard";
+    public static final String ROOM_FIELD_CREATED_AT = "createdAt";
+
+    public static final String XML_ROOMS_ROOT = "rooms";
+    public static final String XML_ROOM_ELEMENT = "room";
+    public static final String XML_PROLOG = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+
+    public static final String DATE_TIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
+    public static final String BOOLEAN_TRUE = "true";
+    public static final String BOOLEAN_FALSE = "false";
+
+    public static final String ERROR_NULL_ARGUMENT = "Argument %s must not be null";
+    public static final String ERROR_CONFIG_PATH = "Path to data file is not configured, key %s";
+    public static final String ERROR_WRONG_PATH = "Wrong path to data file: %s";
+    public static final String ERROR_IO = "I/O error while working with file %s";
+    public static final String ERROR_FORMAT = "Wrong format of file %s: %s";
+    public static final String ERROR_RECORD_VALUE = "Record %d, field %s: wrong value '%s'";
+    public static final String ERROR_COLUMN_COUNT = "Record %d: expected %d columns, found %d";
+
+    public static final String ARGUMENT_ROOM = "room";
+    public static final String ARGUMENT_PATH = "path";
+
     private Constants() {
     }
 }
