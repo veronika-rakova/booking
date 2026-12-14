@@ -12,10 +12,10 @@ import java.util.stream.Collectors;
 import org.apache.log4j.Logger;
 
 import ru.sfedu.booking.model.bookings.Booking;
-import ru.sfedu.booking.model.bookings.BookingStatus;
 import ru.sfedu.booking.model.rooms.Room;
 import ru.sfedu.booking.model.rooms.RoomStatus;
 import ru.sfedu.booking.utils.CollectionUtils;
+import ru.sfedu.booking.utils.EntityRules;
 import ru.sfedu.booking.utils.MoneyUtils;
 
 public class RoomService {
@@ -68,8 +68,8 @@ public class RoomService {
             log.error("addRoom[1]: rooms, room or now is null");
             return Optional.empty();
         }
-        if (!isValidRoom(room)) {
-            log.error("addRoom[2]: room data is invalid, room is not added");
+        if (!EntityRules.isValidRoom(room)) {
+            log.error("addRoom[2]: name must be filled, capacity and hourlyRate must be > 0, areaSqm must be >= 0");
             return Optional.empty();
         }
         if (isNameTaken(rooms, room.getName(), null)) {
@@ -77,6 +77,7 @@ public class RoomService {
             return Optional.empty();
         }
         room.setId(CollectionUtils.nextId(rooms, Room::getId));
+        room.setName(room.getName().trim());
         room.setHourlyRate(MoneyUtils.round(room.getHourlyRate()));
         room.setCreatedAt(now);
         if (room.getStatus() == null) {
@@ -99,8 +100,8 @@ public class RoomService {
             log.warn("updateRoom[2]: room with id " + changes.getId() + " not found");
             return Optional.empty();
         }
-        if (!isValidRoom(changes)) {
-            log.error("updateRoom[3]: new room data is invalid, room is not changed");
+        if (!EntityRules.isValidRoom(changes)) {
+            log.error("updateRoom[3]: name must be filled, capacity and hourlyRate must be > 0, areaSqm must be >= 0");
             return Optional.empty();
         }
         if (isNameTaken(rooms, changes.getName(), changes.getId())) {
@@ -110,7 +111,7 @@ public class RoomService {
         Room room = existing.get();
         log.debug("updateRoom[5]: old values: name = " + room.getName() + ", capacity = " + room.getCapacity()
                 + ", hourlyRate = " + room.getHourlyRate() + ", status = " + room.getStatus());
-        room.setName(changes.getName());
+        room.setName(changes.getName().trim());
         room.setDescription(changes.getDescription());
         room.setCapacity(changes.getCapacity());
         room.setFloor(changes.getFloor());
@@ -141,7 +142,7 @@ public class RoomService {
         }
         List<Booking> activeBookings = CollectionUtils.filter(bookings, booking -> booking.getRoom() != null
                 && roomId.equals(booking.getRoom().getId())
-                && (booking.getStatus() == BookingStatus.PENDING || booking.getStatus() == BookingStatus.CONFIRMED));
+                && BookingService.isActive(booking));
         log.debug("deleteRoom[3]: active bookings of the room = " + activeBookings.size());
         if (!activeBookings.isEmpty()) {
             log.warn("deleteRoom[4]: room " + roomId + " has active bookings, it cannot be deleted");
@@ -189,35 +190,15 @@ public class RoomService {
         return Comparator.comparingInt(Room::getCapacity);
     }
 
-    private boolean isValidRoom(Room room) {
-        if (room.getName() == null || room.getName().isBlank()) {
-            log.error("isValidRoom[1]: name is empty");
-            return false;
-        }
-        if (room.getCapacity() <= 0) {
-            log.error("isValidRoom[2]: capacity must be > 0, got " + room.getCapacity());
-            return false;
-        }
-        if (room.getHourlyRate() == null || room.getHourlyRate().signum() <= 0) {
-            log.error("isValidRoom[3]: hourlyRate must be > 0, got " + room.getHourlyRate());
-            return false;
-        }
-        if (room.getAreaSqm() < 0) {
-            log.error("isValidRoom[4]: areaSqm must be >= 0, got " + room.getAreaSqm());
-            return false;
-        }
-        log.debug("isValidRoom[5]: room data is valid");
-        return true;
-    }
-
     private boolean isNameTaken(List<Room> rooms, String name, Long excludedId) {
-        boolean result = rooms.stream()
-                .filter(Objects::nonNull)
-                .anyMatch(room -> room.getName() != null
-                        && room.getName().trim().equalsIgnoreCase(name.trim())
-                        && !Objects.equals(room.getId(), excludedId));
+        boolean result = rooms.stream().anyMatch(room -> room != null && isSameName(room, name)
+                && !Objects.equals(room.getId(), excludedId));
         log.debug("isNameTaken[0]: name = " + name + ", excludedId = " + excludedId + ", taken = " + result);
         return result;
+    }
+
+    private boolean isSameName(Room room, String name) {
+        return room.getName() != null && room.getName().trim().equalsIgnoreCase(name.trim());
     }
 
     private String ids(List<Room> rooms) {

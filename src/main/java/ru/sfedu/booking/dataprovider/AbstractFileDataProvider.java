@@ -10,7 +10,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -19,6 +18,7 @@ import org.apache.log4j.Logger;
 import ru.sfedu.booking.Constants;
 import ru.sfedu.booking.exception.DataSourceException;
 import ru.sfedu.booking.model.rooms.Room;
+import ru.sfedu.booking.utils.CollectionUtils;
 import ru.sfedu.booking.utils.PropertiesConfigurationUtil;
 
 public abstract class AbstractFileDataProvider implements IDataProvider {
@@ -129,14 +129,8 @@ public abstract class AbstractFileDataProvider implements IDataProvider {
         checkNotNull(room, Constants.ARGUMENT_ROOM);
         List<Room> rooms = readAll();
         if (room.getId() == null) {
-            long nextId = rooms.stream()
-                    .map(Room::getId)
-                    .filter(Objects::nonNull)
-                    .mapToLong(Long::longValue)
-                    .max()
-                    .orElse(0L) + 1;
-            room.setId(nextId);
-            log.debug("saveRecord[1]: new id assigned = " + nextId);
+            room.setId(CollectionUtils.nextId(rooms, Room::getId));
+            log.debug("saveRecord[1]: new id assigned = " + room.getId());
         }
         int index = -1;
         for (int i = 0; i < rooms.size(); i++) {
@@ -178,9 +172,7 @@ public abstract class AbstractFileDataProvider implements IDataProvider {
     @Override
     public Optional<Room> getRecordById(long id) {
         log.debug("getRecordById[0]: start, id = " + id);
-        Optional<Room> result = readAll().stream()
-                .filter(room -> room.getId() != null && room.getId() == id)
-                .findFirst();
+        Optional<Room> result = CollectionUtils.findFirst(readAll(), room -> room.getId() != null && room.getId() == id);
         if (result.isEmpty()) {
             log.warn("getRecordById[1]: record not found, id = " + id);
         } else {
@@ -264,7 +256,7 @@ public abstract class AbstractFileDataProvider implements IDataProvider {
             if (room.getCapacity() <= 0) {
                 throw ruleViolation(record, Constants.ROOM_FIELD_CAPACITY, room.getCapacity());
             }
-            if (room.getHourlyRate() == null || room.getHourlyRate().signum() < 0) {
+            if (room.getHourlyRate() == null || room.getHourlyRate().signum() <= 0) {
                 throw ruleViolation(record, Constants.ROOM_FIELD_HOURLY_RATE, room.getHourlyRate());
             }
             if (room.getStatus() == null) {

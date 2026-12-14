@@ -33,7 +33,36 @@ public final class Constants {
     public static final String MONGO_URI_TEMPLATE = "mongodb://%s:%d/?serverSelectionTimeoutMS=%d";
     public static final String MONGO_PING_COMMAND = "ping";
 
-    public static final String HISTORY_FIELD_ID = "_id";
+    public static final String MONGO_FIELD_ID = "_id";
+    public static final String MONGO_FIELD_COUNTER = "value";
+
+    public static final String COLLECTION_COUNTERS = "counters";
+    public static final String COLLECTION_USERS = "users";
+    public static final String COLLECTION_NOTIFICATIONS = "notifications";
+    public static final String COLLECTION_ROOMS = "rooms";
+    public static final String COLLECTION_SLOTS = "availability_slots";
+    public static final String COLLECTION_BOOKINGS = "bookings";
+    public static final String COLLECTION_REVIEWS = "reviews";
+    public static final String COLLECTION_PAYMENTS = "payments";
+    public static final String COLLECTION_INVOICES = "invoices";
+    public static final String COLLECTION_REFUNDS = "refunds";
+    public static final String COLLECTION_PROMO_CODES = "promo_codes";
+    public static final String COLLECTION_HISTORY = "history";
+
+    public static final String FIELD_ID = "id";
+    public static final String FIELD_EMAIL = "email";
+    public static final String FIELD_NAME = "name";
+    public static final String FIELD_NUMBER = "number";
+    public static final String FIELD_CODE = "code";
+    public static final String FIELD_PASSWORD_HASH = "passwordHash";
+
+    public static final String REF_USER = "userId";
+    public static final String REF_CLIENT = "clientId";
+    public static final String REF_ROOM = "roomId";
+    public static final String REF_BOOKING = "bookingId";
+    public static final String REF_PAYMENT = "paymentId";
+    public static final String REF_PROMO_CODE = "promoCodeId";
+
     public static final String HISTORY_FIELD_CLASS_NAME = "className";
     public static final String HISTORY_FIELD_CREATED_DATE = "createdDate";
     public static final String HISTORY_FIELD_ACTOR = "actor";
@@ -90,6 +119,19 @@ public final class Constants {
     public static final String ERROR_DUPLICATE_ID = "Record %d, field %s: duplicate value '%s'";
     public static final String ERROR_RECORD_COUNT = "File %s: expected %d records, found %d";
     public static final String ERROR_NEGATIVE_COUNT = "Expected record count must not be negative: %d";
+
+    public static final String ERROR_STORAGE = "Storage operation %s failed for collection %s";
+    public static final String ERROR_MONGO_CONFIG = "MongoDB connection parameters are missing or wrong in %s";
+
+    public static final String INVOICE_NUMBER_PREFIX = "INV-";
+    public static final String MESSAGE_BOOKING_CONFIRMED = "Бронирование №%d подтверждено: %s, %s";
+    public static final String MESSAGE_BOOKING_CANCELLED = "Бронирование №%d отменено: %s, %s";
+    public static final String MESSAGE_BOOKING_REMINDER = "Напоминание: бронирование №%d, %s, %s";
+    public static final String MESSAGE_PAYMENT_RECEIVED = "Оплата бронирования №%d получена: %s";
+    public static final String MESSAGE_PAYMENT_FAILED = "Оплата бронирования №%d не прошла";
+    public static final String MESSAGE_DATE_FORMAT = "dd.MM.yyyy HH:mm";
+
+    public static final String XML_FEATURE_DISALLOW_DOCTYPE = "http://apache.org/xml/features/disallow-doctype-decl";
 
     public static final String ARGUMENT_ROOM = "room";
     public static final String ARGUMENT_PATH = "path";

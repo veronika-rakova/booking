@@ -7,7 +7,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -16,9 +15,11 @@ import org.apache.log4j.Logger;
 import ru.sfedu.booking.model.bookings.Booking;
 import ru.sfedu.booking.model.bookings.BookingStatus;
 import ru.sfedu.booking.model.payments.PaymentStatus;
+import ru.sfedu.booking.model.rooms.AvailabilitySlot;
 import ru.sfedu.booking.model.rooms.Room;
 import ru.sfedu.booking.model.rooms.RoomStatus;
 import ru.sfedu.booking.model.users.Client;
+import ru.sfedu.booking.model.users.UserStatus;
 import ru.sfedu.booking.utils.CollectionUtils;
 import ru.sfedu.booking.utils.MoneyUtils;
 
@@ -40,6 +41,10 @@ public class BookingService {
             log.warn("createBooking[2]: room " + room.getId() + " has status " + room.getStatus() + ", booking is impossible");
             return Optional.empty();
         }
+        if (client.getStatus() != null && client.getStatus() != UserStatus.ACTIVE) {
+            log.warn("createBooking[9]: client " + client.getId() + " has status " + client.getStatus() + ", booking is impossible");
+            return Optional.empty();
+        }
         if (attendeesCount <= 0) {
             log.error("createBooking[3]: attendeesCount must be > 0, got " + attendeesCount);
             return Optional.empty();
@@ -52,6 +57,11 @@ public class BookingService {
             log.warn("createBooking[5]: time check failed, booking is not created");
             return Optional.empty();
         }
+        BigDecimal totalPrice = calculateTotalPrice(room, start, end);
+        if (totalPrice.signum() <= 0) {
+            log.error("createBooking[10]: price must be > 0, got " + totalPrice);
+            return Optional.empty();
+        }
         Booking booking = new Booking();
         booking.setId(CollectionUtils.nextId(bookings, Booking::getId));
         booking.setClient(client);
@@ -59,7 +69,7 @@ public class BookingService {
         booking.setStartTime(start);
         booking.setEndTime(end);
         booking.setAttendeesCount(attendeesCount);
-        booking.setTotalPrice(calculateTotalPrice(room, start, end));
+        booking.setTotalPrice(totalPrice);
         booking.setStatus(BookingStatus.PENDING);
         booking.setCreatedAt(now);
         log.debug("createBooking[6]: booking object prepared, id = " + booking.getId() + ", totalPrice = " + booking.getTotalPrice());
@@ -111,15 +121,24 @@ public class BookingService {
             log.warn("changeBooking[2]: only PENDING (unpaid) booking can be changed, current status = " + booking.getStatus());
             return Optional.empty();
         }
+        if (booking.getRoom().getStatus() != RoomStatus.AVAILABLE) {
+            log.warn("changeBooking[7]: room has status " + booking.getRoom().getStatus() + ", booking cannot be changed");
+            return Optional.empty();
+        }
         if (!checkTime(bookings, booking.getRoom(), newStart, newEnd, now, booking)) {
             log.warn("changeBooking[3]: time check failed, booking is not changed");
+            return Optional.empty();
+        }
+        BigDecimal totalPrice = calculateTotalPrice(booking.getRoom(), newStart, newEnd);
+        if (totalPrice.signum() <= 0) {
+            log.error("changeBooking[8]: price must be > 0, got " + totalPrice);
             return Optional.empty();
         }
         log.debug("changeBooking[4]: old values: start = " + booking.getStartTime() + ", end = " + booking.getEndTime()
                 + ", totalPrice = " + booking.getTotalPrice());
         booking.setStartTime(newStart);
         booking.setEndTime(newEnd);
-        booking.setTotalPrice(calculateTotalPrice(booking.getRoom(), newStart, newEnd));
+        booking.setTotalPrice(totalPrice);
         log.debug("changeBooking[5]: new values: start = " + booking.getStartTime() + ", end = " + booking.getEndTime()
                 + ", totalPrice = " + booking.getTotalPrice());
         log.info("changeBooking[6]: booking changed, id = " + booking.getId());
@@ -172,6 +191,21 @@ public class BookingService {
         return Optional.of(booking);
     }
 
+    public Optional<Booking> completeBooking(Booking booking, LocalDateTime now) {
+        log.debug("completeBooking[0]: start, bookingId = " + (booking == null ? null : booking.getId()) + ", now = " + now);
+        if (booking == null || now == null || booking.getEndTime() == null) {
+            log.error("completeBooking[1]: booking, its end time or now is null");
+            return Optional.empty();
+        }
+        if (booking.getStatus() != BookingStatus.CONFIRMED || now.isBefore(booking.getEndTime())) {
+            log.debug("completeBooking[2]: booking " + booking.getId() + " is not paid or is not finished yet");
+            return Optional.empty();
+        }
+        booking.setStatus(BookingStatus.COMPLETED);
+        log.info("completeBooking[3]: booking completed, id = " + booking.getId());
+        return Optional.of(booking);
+    }
+
     private boolean checkTime(List<Booking> bookings, Room room, LocalDateTime start, LocalDateTime end,
                               LocalDateTime now, Booking ignored) {
         log.debug("checkTime[0]: roomId = " + room.getId() + ", start = " + start + ", end = " + end + ", now = " + now);
@@ -195,10 +229,8 @@ public class BookingService {
             log.warn("checkTime[5]: time is outside of room availability slots");
             return false;
         }
-        List<Booking> conflicts = CollectionUtils.filter(bookings, other -> other != ignored
-                && isSameRoom(other.getRoom(), room)
-                && isActive(other)
-                && overlaps(other, start, end));
+        List<Booking> conflicts = CollectionUtils.filter(bookings,
+                other -> !isSameBooking(other, ignored) && occupiesRoom(other, room, start, end));
         if (!conflicts.isEmpty()) {
             String conflictIds = conflicts.stream()
                     .map(other -> String.valueOf(other.getId()))
@@ -218,16 +250,24 @@ public class BookingService {
         DayOfWeek day = start.getDayOfWeek();
         LocalTime from = start.toLocalTime();
         LocalTime to = end.toLocalTime();
-        boolean result = room.getSlots().stream()
-                .filter(Objects::nonNull)
-                .anyMatch(slot -> slot.isActive()
-                        && slot.getDayOfWeek() == day
-                        && slot.getOpenTime() != null
-                        && slot.getCloseTime() != null
-                        && !from.isBefore(slot.getOpenTime())
-                        && !to.isAfter(slot.getCloseTime()));
+        boolean result = room.getSlots().stream().anyMatch(slot -> isOpen(slot, day, from, to));
         log.debug("fitsAvailabilitySlot[2]: day = " + day + ", from = " + from + ", to = " + to + ", fits = " + result);
         return result;
+    }
+
+    private boolean isOpen(AvailabilitySlot slot, DayOfWeek day, LocalTime from, LocalTime to) {
+        return slot != null && slot.isActive() && slot.getDayOfWeek() == day
+                && slot.getOpenTime() != null && slot.getCloseTime() != null
+                && !from.isBefore(slot.getOpenTime())
+                && !to.isAfter(slot.getCloseTime());
+    }
+
+    private boolean occupiesRoom(Booking other, Room room, LocalDateTime start, LocalDateTime end) {
+        return isSameRoom(other.getRoom(), room) && isActive(other) && overlaps(other, start, end);
+    }
+
+    private boolean isSameBooking(Booking first, Booking second) {
+        return first == second || (second != null && first.getId() != null && first.getId().equals(second.getId()));
     }
 
     private boolean overlaps(Booking other, LocalDateTime start, LocalDateTime end) {
@@ -236,7 +276,7 @@ public class BookingService {
                 && other.getStartTime().isBefore(end);
     }
 
-    private boolean isActive(Booking booking) {
+    static boolean isActive(Booking booking) {
         return booking.getStatus() == BookingStatus.PENDING || booking.getStatus() == BookingStatus.CONFIRMED;
     }
 

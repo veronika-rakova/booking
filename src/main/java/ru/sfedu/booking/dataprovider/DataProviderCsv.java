@@ -82,7 +82,9 @@ public class DataProviderCsv extends AbstractFileDataProvider {
         log.debug("writeRecords[0]: start, file = " + file + ", records = " + rooms.size());
         try (CSVWriter writer = new CSVWriter(Files.newBufferedWriter(file, StandardCharsets.UTF_8))) {
             writer.writeNext(HEADER);
-            rooms.stream().map(this::toRow).forEach(writer::writeNext);
+            for (Room room : rooms) {
+                writer.writeNext(toRow(room));
+            }
         }
         log.debug("writeRecords[1]: file written");
     }

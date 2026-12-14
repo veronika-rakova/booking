@@ -15,14 +15,15 @@ import ru.sfedu.booking.model.bookings.Booking;
 import ru.sfedu.booking.model.bookings.BookingStatus;
 import ru.sfedu.booking.model.bookings.Review;
 import ru.sfedu.booking.utils.CollectionUtils;
+import ru.sfedu.booking.utils.EntityRules;
 import ru.sfedu.booking.utils.MoneyUtils;
 
 public class ReviewService {
 
     private static final Logger log = Logger.getLogger(ReviewService.class);
 
-    private static final int MIN_RATING = 1;
-    private static final int MAX_RATING = 5;
+    private static final Comparator<Review> NEWEST_FIRST = Comparator.comparing(Review::getCreatedAt,
+            Comparator.nullsLast(Comparator.reverseOrder()));
 
     public Optional<Review> leaveReview(Booking booking, int rating, String comment, LocalDateTime now) {
         log.debug("leaveReview[0]: start, bookingId = " + (booking == null ? null : booking.getId())
@@ -31,8 +32,8 @@ public class ReviewService {
             log.error("leaveReview[1]: booking or now is null");
             return Optional.empty();
         }
-        if (rating < MIN_RATING || rating > MAX_RATING) {
-            log.error("leaveReview[2]: rating must be " + MIN_RATING + ".." + MAX_RATING + ", got " + rating);
+        if (!EntityRules.isValidRating(rating)) {
+            log.error("leaveReview[2]: rating must be 1..5, got " + rating);
             return Optional.empty();
         }
         if (booking.getStatus() != BookingStatus.COMPLETED) {
@@ -60,15 +61,12 @@ public class ReviewService {
             log.error("getRoomReviews[1]: roomId is null");
             return new ArrayList<>();
         }
-        List<Booking> reviewed = CollectionUtils.filter(bookings, booking -> booking.getRoom() != null
-                && roomId.equals(booking.getRoom().getId())
-                && booking.getReview() != null);
+        List<Booking> reviewed = CollectionUtils.filter(bookings, booking -> hasReviewOfRoom(booking, roomId));
         log.debug("getRoomReviews[2]: bookings with review = " + reviewed.size());
-        List<Review> reviews = reviewed.stream()
+        List<Review> result = reviewed.stream()
                 .map(Booking::getReview)
+                .sorted(NEWEST_FIRST)
                 .collect(Collectors.toList());
-        List<Review> result = CollectionUtils.sort(reviews, Comparator.comparing(Review::getCreatedAt,
-                Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder())));
         log.info("getRoomReviews[3]: room " + roomId + " has " + result.size() + " reviews");
         return result;
     }
@@ -86,5 +84,9 @@ public class ReviewService {
                 .divide(BigDecimal.valueOf(reviews.size()), MoneyUtils.SCALE, RoundingMode.HALF_UP);
         log.info("getAverageRating[3]: room " + roomId + " average rating = " + result);
         return Optional.of(result);
+    }
+
+    private boolean hasReviewOfRoom(Booking booking, Long roomId) {
+        return booking.getReview() != null && booking.getRoom() != null && roomId.equals(booking.getRoom().getId());
     }
 }

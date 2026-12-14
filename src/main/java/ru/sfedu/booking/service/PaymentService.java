@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import org.apache.log4j.Logger;
 
+import ru.sfedu.booking.Constants;
 import ru.sfedu.booking.model.bookings.Booking;
 import ru.sfedu.booking.model.bookings.BookingStatus;
 import ru.sfedu.booking.model.common.PaymentMethod;
@@ -19,6 +20,7 @@ import ru.sfedu.booking.model.payments.PromoCode;
 import ru.sfedu.booking.model.payments.Refund;
 import ru.sfedu.booking.model.users.Client;
 import ru.sfedu.booking.utils.CollectionUtils;
+import ru.sfedu.booking.utils.EntityRules;
 import ru.sfedu.booking.utils.MoneyUtils;
 
 public class PaymentService {
@@ -76,6 +78,10 @@ public class PaymentService {
             log.warn("payBooking[3]: booking " + booking.getId() + " is already paid");
             return Optional.empty();
         }
+        if (booking.getStartTime() != null && !now.isBefore(booking.getStartTime())) {
+            log.warn("payBooking[10]: booking has already started at " + booking.getStartTime() + ", payment is not made");
+            return Optional.empty();
+        }
         BigDecimal amount = MoneyUtils.round(booking.getTotalPrice());
         log.debug("payBooking[4]: amount without discount = " + amount);
         if (promoCode != null) {
@@ -99,7 +105,7 @@ public class PaymentService {
         log.debug("payBooking[7]: payment prepared, id = " + payment.getId() + ", transactionId = " + payment.getTransactionId());
         Invoice invoice = new Invoice();
         invoice.setId(payment.getId());
-        invoice.setNumber("INV-" + payment.getId());
+        invoice.setNumber(Constants.INVOICE_NUMBER_PREFIX + payment.getId());
         invoice.setIssuedAt(now);
         invoice.setDueAt(booking.getStartTime());
         invoice.setTotalAmount(amount);
@@ -139,9 +145,14 @@ public class PaymentService {
             log.warn("refundPayment[5]: payment " + payment.getId() + " already has refund");
             return Optional.empty();
         }
+        BigDecimal amount = MoneyUtils.round(payment.getAmount());
+        if (amount.signum() <= 0) {
+            log.warn("refundPayment[7]: payment " + payment.getId() + " has zero amount, there is nothing to refund");
+            return Optional.empty();
+        }
         Refund refund = new Refund();
         refund.setId(payment.getId());
-        refund.setAmount(MoneyUtils.round(payment.getAmount()));
+        refund.setAmount(amount);
         refund.setReason(reason);
         refund.setCreatedAt(now);
         refund.setPayment(payment);
@@ -167,7 +178,7 @@ public class PaymentService {
             log.warn("isPromoCodeValid[3]: date " + date + " is outside of validity period");
             return false;
         }
-        if (promoCode.getDiscountPercent() < 1 || promoCode.getDiscountPercent() > 100) {
+        if (!EntityRules.isValidPercent(promoCode.getDiscountPercent())) {
             log.warn("isPromoCodeValid[4]: discountPercent is out of range 1..100");
             return false;
         }

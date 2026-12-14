@@ -32,8 +32,7 @@ public final class CollectionUtils {
             return new ArrayList<>(items);
         }
         List<T> result = items.stream()
-                .filter(Objects::nonNull)
-                .filter(condition)
+                .filter(item -> item != null && condition.test(item))
                 .collect(Collectors.toList());
         log.debug("filter[3]: finished, result size = " + result.size());
         return result;
@@ -45,14 +44,14 @@ public final class CollectionUtils {
             log.error("sort[1]: items list is null, returning empty list");
             return new ArrayList<>();
         }
-        List<T> result = items.stream()
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
         if (comparator == null) {
             log.warn("sort[2]: comparator is null, returning items in original order");
-            return result;
+            return filter(items, Objects::nonNull);
         }
-        result.sort(comparator);
+        List<T> result = items.stream()
+                .filter(Objects::nonNull)
+                .sorted(comparator)
+                .collect(Collectors.toList());
         log.debug("sort[3]: finished, result size = " + result.size());
         return result;
     }
@@ -64,8 +63,7 @@ public final class CollectionUtils {
             return Optional.empty();
         }
         Optional<T> result = items.stream()
-                .filter(Objects::nonNull)
-                .filter(condition)
+                .filter(item -> item != null && condition.test(item))
                 .findFirst();
         log.debug("findFirst[2]: finished, found = " + result.isPresent());
         return result;
@@ -77,10 +75,13 @@ public final class CollectionUtils {
             log.error("countBy[1]: items list or classifier is null, returning empty map");
             return new TreeMap<>();
         }
-        Map<K, Long> result = items.stream()
-                .filter(Objects::nonNull)
-                .filter(item -> classifier.apply(item) != null)
-                .collect(Collectors.groupingBy(classifier, TreeMap::new, Collectors.counting()));
+        Map<K, Long> result = new TreeMap<>();
+        for (T item : items) {
+            K key = item == null ? null : classifier.apply(item);
+            if (key != null) {
+                result.merge(key, 1L, Long::sum);
+            }
+        }
         log.debug("countBy[2]: finished, result = " + result);
         return result;
     }
@@ -92,12 +93,14 @@ public final class CollectionUtils {
             log.error("sumBy[1]: items list, classifier or valueGetter is null, returning empty map");
             return new TreeMap<>();
         }
-        Map<K, BigDecimal> result = items.stream()
-                .filter(Objects::nonNull)
-                .filter(item -> classifier.apply(item) != null && valueGetter.apply(item) != null)
-                .collect(Collectors.groupingBy(classifier, TreeMap::new,
-                        Collectors.reducing(BigDecimal.ZERO, valueGetter, BigDecimal::add)));
-        result.replaceAll((key, value) -> MoneyUtils.round(value));
+        Map<K, BigDecimal> result = new TreeMap<>();
+        for (T item : items) {
+            K key = item == null ? null : classifier.apply(item);
+            BigDecimal value = item == null ? null : valueGetter.apply(item);
+            if (key != null && value != null) {
+                result.merge(key, MoneyUtils.round(value), BigDecimal::add);
+            }
+        }
         log.debug("sumBy[2]: finished, result = " + result);
         return result;
     }
@@ -108,13 +111,13 @@ public final class CollectionUtils {
             log.error("nextId[1]: items list or idGetter is null, returning 1");
             return 1L;
         }
-        long maxId = items.stream()
-                .filter(Objects::nonNull)
-                .map(idGetter)
-                .filter(Objects::nonNull)
-                .mapToLong(Long::longValue)
-                .max()
-                .orElse(0L);
+        long maxId = 0;
+        for (T item : items) {
+            Long id = item == null ? null : idGetter.apply(item);
+            if (id != null && id > maxId) {
+                maxId = id;
+            }
+        }
         Long result = maxId + 1;
         log.debug("nextId[2]: max id = " + maxId + ", next id = " + result);
         return result;

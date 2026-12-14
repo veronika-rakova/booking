@@ -44,6 +44,7 @@ public class XmlConfigurationUtil extends AbstractConfigurationUtil {
         try (Reader input = reader.get()) {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature(Constants.XML_FEATURE_DISALLOW_DOCTYPE, true);
             factory.setExpandEntityReferences(false);
             DocumentBuilder builder = factory.newDocumentBuilder();
             Document document = builder.parse(new InputSource(input));
@@ -74,16 +75,22 @@ public class XmlConfigurationUtil extends AbstractConfigurationUtil {
         }
         Element current = document.get().getDocumentElement();
         for (String part : key.split(Pattern.quote(Constants.KEY_PATH_SEPARATOR))) {
-            Optional<Element> next = childElements(current).stream()
-                    .filter(element -> element.getTagName().equals(part))
-                    .findFirst();
-            log.debug("findElement[1]: part = " + part + ", found = " + next.isPresent());
-            if (next.isEmpty()) {
+            current = findChild(current, part);
+            log.debug("findElement[1]: part = " + part + ", found = " + (current != null));
+            if (current == null) {
                 return Optional.empty();
             }
-            current = next.get();
         }
         return Optional.of(current);
+    }
+
+    private Element findChild(Element parent, String tagName) {
+        for (Element child : childElements(parent)) {
+            if (child.getTagName().equals(tagName)) {
+                return child;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -124,11 +131,12 @@ public class XmlConfigurationUtil extends AbstractConfigurationUtil {
             log.warn("getMap[1]: key not found: " + key);
             return result;
         }
-        childElements(element.get()).stream()
-                .filter(item -> item.getTagName().equals(Constants.XML_ITEM_TAG))
-                .filter(item -> item.hasAttribute(Constants.XML_KEY_ATTRIBUTE))
-                .forEach(item -> parseKey(item.getAttribute(Constants.XML_KEY_ATTRIBUTE))
-                        .ifPresent(number -> result.put(number, item.getTextContent().trim())));
+        for (Element item : childElements(element.get())) {
+            if (item.getTagName().equals(Constants.XML_ITEM_TAG) && item.hasAttribute(Constants.XML_KEY_ATTRIBUTE)) {
+                parseKey(item.getAttribute(Constants.XML_KEY_ATTRIBUTE))
+                        .ifPresent(number -> result.put(number, item.getTextContent().trim()));
+            }
+        }
         log.debug("getMap[2]: result = " + result);
         return result;
     }

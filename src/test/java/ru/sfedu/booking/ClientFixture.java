@@ -20,6 +20,7 @@ import ru.sfedu.booking.model.rooms.AvailabilitySlot;
 import ru.sfedu.booking.model.rooms.Room;
 import ru.sfedu.booking.model.rooms.RoomStatus;
 import ru.sfedu.booking.model.users.Client;
+import ru.sfedu.booking.repository.DataStorage;
 
 public abstract class ClientFixture {
 
@@ -50,7 +51,7 @@ public abstract class ClientFixture {
 
     @Before
     public void setUp() {
-        api = new BookingClient();
+        api = new BookingClient(DataStorage.inMemory());
         now = LocalDateTime.of(2026, 12, 1, 9, 0);
 
         blueRoom = room(1L, "Blue", 10, "1000.00", "A", true, true, RoomStatus.AVAILABLE);

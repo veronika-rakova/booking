@@ -6,10 +6,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.apache.log4j.Logger;
 import org.junit.AfterClass;
 import org.junit.Assert;
-import org.junit.Assume;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.FixMethodOrder;
@@ -29,28 +27,19 @@ import ru.sfedu.booking.utils.PropertiesConfigurationUtil;
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 public class MongoHistoryRepositoryTest {
 
-    private static final Logger log = Logger.getLogger(MongoHistoryRepositoryTest.class);
-
     private static MongoHistoryRepository repository;
-    private static boolean mongoAvailable;
+    private static MongoConnection connection;
 
     @BeforeClass
     public static void setUpClass() {
-        repository = new MongoHistoryRepository(new PropertiesConfigurationUtil(),
-                Constants.MONGO_TEST_DATABASE, Constants.MONGO_TEST_COLLECTION);
-        mongoAvailable = repository.isAvailable();
-        if (!mongoAvailable) {
-            log.warn("MongoDB is not available, MongoHistoryRepositoryTest is skipped");
-            System.out.println("MongoDB is not available, MongoHistoryRepositoryTest is skipped");
-        }
-        Assume.assumeTrue("MongoDB is not available", mongoAvailable);
+        connection = TestMongo.connectOrSkip();
+        repository = new MongoHistoryRepository(connection.getDatabase(),
+                new PropertiesConfigurationUtil().getString(Constants.MONGO_TEST_COLLECTION).orElseThrow());
     }
 
     @AfterClass
     public static void tearDownClass() {
-        if (repository != null) {
-            repository.close();
-        }
+        TestMongo.close(connection);
     }
 
     @Before
@@ -68,11 +57,11 @@ public class MongoHistoryRepositoryTest {
     }
 
     private void saveSamples() {
-        Assert.assertTrue(repository.save(history("Room", "addRoom", Constants.DEFAULT_ACTOR, HistoryStatus.SUCCESS,
+        Assert.assertTrue(repository.create(history("Room", "addRoom", Constants.DEFAULT_ACTOR, HistoryStatus.SUCCESS,
                 LocalDateTime.of(2026, 12, 1, 10, 0))));
-        Assert.assertTrue(repository.save(history("Room", "updateRoom", "admin", HistoryStatus.FAULT,
+        Assert.assertTrue(repository.create(history("Room", "updateRoom", "admin", HistoryStatus.FAULT,
                 LocalDateTime.of(2026, 12, 2, 10, 0))));
-        Assert.assertTrue(repository.save(history("Booking", "createBooking", "alice", HistoryStatus.SUCCESS,
+        Assert.assertTrue(repository.create(history("Booking", "createBooking", "alice", HistoryStatus.SUCCESS,
                 LocalDateTime.of(2026, 12, 3, 10, 0))));
     }
 
@@ -80,7 +69,7 @@ public class MongoHistoryRepositoryTest {
     public void testSaveAndFindById() {
         HistoryContent content = new HistoryContent("Room", "addRoom",
                 JsonConverter.objectToMap(HistoryTestData.createRoom()), HistoryStatus.SUCCESS);
-        Assert.assertTrue(repository.save(content));
+        Assert.assertTrue(repository.create(content));
         Optional<HistoryContent> found = repository.findById(content.getId());
         System.out.println("Saved history: " + content.getId() + ", found: " + found.isPresent());
         Assert.assertTrue(found.isPresent());
@@ -97,13 +86,13 @@ public class MongoHistoryRepositoryTest {
 
     @Test
     public void testSaveBookingSnapshotAfterOperation() {
-        BookingClient api = new BookingClient();
+        BookingClient api = new BookingClient(DataStorage.inMemory());
         Booking booking = HistoryTestData.createBooking();
         Optional<Booking> cancelled = api.cancelBooking(booking, "Изменились планы", HistoryTestData.NOW);
         Assert.assertTrue(cancelled.isPresent());
         HistoryContent content = new HistoryContent(booking.getClass().getSimpleName(), "cancelBooking",
                 JsonConverter.objectToMap(cancelled.get()), HistoryStatus.SUCCESS);
-        Assert.assertTrue(repository.save(content));
+        Assert.assertTrue(repository.create(content));
 
         HistoryContent found = repository.findById(content.getId()).orElseThrow();
         Map<String, Object> snapshot = found.getObject();
@@ -189,7 +178,7 @@ public class MongoHistoryRepositoryTest {
     public void testDeleteById() {
         HistoryContent content = history("Room", "deleteRoom", Constants.DEFAULT_ACTOR, HistoryStatus.SUCCESS,
                 LocalDateTime.of(2026, 12, 1, 10, 0));
-        Assert.assertTrue(repository.save(content));
+        Assert.assertTrue(repository.create(content));
         boolean deleted = repository.deleteById(content.getId());
         boolean deletedAgain = repository.deleteById(content.getId());
         System.out.println("Deleted: " + deleted + ", deleted again: " + deletedAgain);

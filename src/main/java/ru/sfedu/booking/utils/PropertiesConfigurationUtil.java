@@ -80,16 +80,14 @@ public class PropertiesConfigurationUtil extends AbstractConfigurationUtil {
             log.warn("getMap[1]: empty map returned, key = " + key);
             return result;
         }
-        Arrays.stream(value.get().split(Pattern.quote(Constants.MAP_ENTRY_SEPARATOR)))
-                .map(entry -> entry.split(Pattern.quote(Constants.MAP_KEY_VALUE_SEPARATOR), 2))
-                .filter(pair -> {
-                    boolean valid = pair.length == 2;
-                    if (!valid) {
-                        log.warn("getMap[2]: wrong entry is skipped: " + pair[0]);
-                    }
-                    return valid;
-                })
-                .forEach(pair -> parseKey(pair[0]).ifPresent(number -> result.put(number, pair[1].trim())));
+        for (String entry : value.get().split(Pattern.quote(Constants.MAP_ENTRY_SEPARATOR))) {
+            String[] pair = entry.split(Pattern.quote(Constants.MAP_KEY_VALUE_SEPARATOR), 2);
+            if (pair.length == 2) {
+                parseKey(pair[0]).ifPresent(number -> result.put(number, pair[1].trim()));
+            } else {
+                log.warn("getMap[2]: wrong entry is skipped: " + entry);
+            }
+        }
         log.debug("getMap[3]: result = " + result);
         return result;
     }

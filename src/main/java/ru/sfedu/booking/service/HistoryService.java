@@ -1,5 +1,11 @@
 package ru.sfedu.booking.service;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -121,6 +127,24 @@ public class HistoryService {
         }
         log.info("exportHistoryToCsv[5]: exported " + (lines.size() - 1) + " bookings");
         return lines;
+    }
+
+    public boolean exportHistoryToFile(List<Booking> history, String path) {
+        log.debug("exportHistoryToFile[0]: start, path = " + path);
+        if (history == null || path == null || path.isBlank()) {
+            log.error("exportHistoryToFile[1]: history or path is empty");
+            return false;
+        }
+        try {
+            Path file = Paths.get(path).toAbsolutePath();
+            Files.createDirectories(file.getParent());
+            Files.write(file, exportHistoryToCsv(history), StandardCharsets.UTF_8);
+            log.info("exportHistoryToFile[2]: history is written to " + file);
+            return true;
+        } catch (IOException | InvalidPathException e) {
+            log.error("exportHistoryToFile[3]: cannot write history to " + path + ": " + e.getMessage());
+            return false;
+        }
     }
 
     private boolean isSameClient(Client first, Client second) {

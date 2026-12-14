@@ -9,6 +9,7 @@ import org.apache.log4j.Logger;
 
 import ru.sfedu.booking.model.payments.PromoCode;
 import ru.sfedu.booking.utils.CollectionUtils;
+import ru.sfedu.booking.utils.EntityRules;
 
 public class PromoCodeService {
 
@@ -22,7 +23,7 @@ public class PromoCodeService {
             log.error("createPromoCode[1]: promoCodes, code, validFrom or validTo is empty");
             return Optional.empty();
         }
-        if (discountPercent < 1 || discountPercent > 100) {
+        if (!EntityRules.isValidPercent(discountPercent)) {
             log.error("createPromoCode[2]: discountPercent must be 1..100, got " + discountPercent);
             return Optional.empty();
         }
@@ -54,7 +55,7 @@ public class PromoCodeService {
             log.error("deactivatePromoCode[1]: promoCodes or code is empty");
             return Optional.empty();
         }
-        Optional<PromoCode> found = findByCode(promoCodes, code.trim());
+        Optional<PromoCode> found = findByCode(promoCodes, code);
         if (found.isEmpty()) {
             log.warn("deactivatePromoCode[2]: promo code " + code + " not found");
             return Optional.empty();
@@ -69,9 +70,9 @@ public class PromoCodeService {
         return found;
     }
 
-    private Optional<PromoCode> findByCode(List<PromoCode> promoCodes, String code) {
+    Optional<PromoCode> findByCode(List<PromoCode> promoCodes, String code) {
         Optional<PromoCode> result = CollectionUtils.findFirst(promoCodes,
-                promoCode -> promoCode.getCode() != null && promoCode.getCode().equalsIgnoreCase(code));
+                promoCode -> promoCode.getCode() != null && promoCode.getCode().equalsIgnoreCase(code.trim()));
         log.debug("findByCode[0]: code = " + code + ", found = " + result.isPresent());
         return result;
     }
