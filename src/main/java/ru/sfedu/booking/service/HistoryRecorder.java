@@ -10,31 +10,19 @@ import ru.sfedu.booking.Constants;
 import ru.sfedu.booking.exception.DataSourceException;
 import ru.sfedu.booking.model.history.HistoryContent;
 import ru.sfedu.booking.model.history.HistoryStatus;
-import ru.sfedu.booking.repository.MongoRepository;
+import ru.sfedu.booking.repository.EntityRepository;
 import ru.sfedu.booking.utils.JsonConverter;
 
-/**
- * Записывает в историю снимок объекта после операции. Сбой записи истории не прерывает саму операцию.
- */
 public class HistoryRecorder {
 
     private static final Logger log = Logger.getLogger(HistoryRecorder.class);
 
-    private final MongoRepository<HistoryContent, UUID> repository;
+    private final EntityRepository<HistoryContent, UUID> repository;
 
-    public HistoryRecorder(MongoRepository<HistoryContent, UUID> repository) {
+    public HistoryRecorder(EntityRepository<HistoryContent, UUID> repository) {
         this.repository = repository;
     }
 
-    /**
-     * Сохраняет запись истории.
-     *
-     * @param methodName имя операции
-     * @param type       класс сущности, с которой работали
-     * @param object     объект после операции, при отказе — параметры запроса
-     * @param status     SUCCESS — выполнено, FAULT — отказ
-     * @return true, если запись сохранена
-     */
     public boolean record(String methodName, Class<?> type, Object object, HistoryStatus status) {
         String className = type.getSimpleName();
         try {

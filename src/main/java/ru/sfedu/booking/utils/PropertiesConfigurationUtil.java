@@ -51,7 +51,7 @@ public class PropertiesConfigurationUtil extends AbstractConfigurationUtil {
             log.warn("getString[1]: key not found: " + key);
             return Optional.empty();
         }
-        log.debug("getString[2]: key = " + key + ", value = " + value.get());
+        log.debug("getString[2]: value is found, key = " + key);
         return value;
     }
 

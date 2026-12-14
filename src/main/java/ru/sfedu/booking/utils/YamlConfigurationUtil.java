@@ -75,7 +75,7 @@ public class YamlConfigurationUtil extends AbstractConfigurationUtil {
             return Optional.empty();
         }
         String value = String.valueOf(node.get());
-        log.debug("getString[2]: key = " + key + ", value = " + value);
+        log.debug("getString[2]: value is found, key = " + key);
         return Optional.of(value);
     }
 

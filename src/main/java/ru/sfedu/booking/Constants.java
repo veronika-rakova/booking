@@ -29,6 +29,22 @@ public final class Constants {
     public static final String MONGO_TEST_COLLECTION = "mongo.test.collection";
     public static final String MONGO_TIMEOUT_MS = "mongo.timeout";
 
+    public static final String STORAGE_TYPE = "storage.type";
+    public static final String STORAGE_FILES_PATH = "storage.files.path";
+    public static final String JDBC_URL = "jdbc.%s.url";
+    public static final String JDBC_USER = "jdbc.%s.user";
+    public static final String JDBC_PASSWORD = "jdbc.%s.password";
+
+    public static final String JDBC_SCHEMA_FILE = "schema.sql";
+    public static final int JDBC_CHECK_TIMEOUT_SECONDS = 2;
+    public static final String SQL_SEPARATOR = ";";
+    public static final String SQL_EMPTY_SELECT = "SELECT * FROM %s WHERE 1 = 0";
+    public static final String SQL_SELECT = "SELECT * FROM %s%s ORDER BY %s";
+    public static final String SQL_INSERT = "INSERT INTO %s (%s) VALUES (%s)";
+    public static final String SQL_UPDATE = "UPDATE %s SET %s%s";
+    public static final String SQL_DELETE = "DELETE FROM %s%s";
+    public static final String SQL_COUNT = "SELECT COUNT(*) FROM %s%s";
+
     public static final String DEFAULT_ACTOR = "system";
     public static final String MONGO_URI_TEMPLATE = "mongodb://%s:%d/?serverSelectionTimeoutMS=%d";
     public static final String MONGO_PING_COMMAND = "ping";
@@ -99,6 +115,13 @@ public final class Constants {
 
     public static final String XML_ROOMS_ROOT = "rooms";
     public static final String XML_ROOM_ELEMENT = "room";
+    public static final String XML_TABLE_ROOT = "table";
+    public static final String XML_ROW_ELEMENT = "row";
+    public static final String XML_FIELD_ELEMENT = "field";
+    public static final String XML_FIELD_NAME = "name";
+    public static final String CSV_EXTENSION = ".csv";
+    public static final String XML_EXTENSION = ".xml";
+    public static final String TEMP_EXTENSION = ".tmp";
     public static final String XML_PROLOG = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
 
     public static final String DATE_TIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
@@ -122,6 +145,11 @@ public final class Constants {
 
     public static final String ERROR_STORAGE = "Storage operation %s failed for collection %s";
     public static final String ERROR_MONGO_CONFIG = "MongoDB connection parameters are missing or wrong in %s";
+
+    public static final String ERROR_STORAGE_UNAVAILABLE = "Storage %s is not available";
+    public static final String ERROR_JDBC_CONFIG = "Database address is missing in %s, key %s";
+    public static final String ERROR_JDBC_SCHEMA = "Cannot create tables from %s";
+    public static final String ERROR_FILES_CONFIG = "Directory for data files is missing in %s, key %s";
 
     public static final String INVOICE_NUMBER_PREFIX = "INV-";
     public static final String MESSAGE_BOOKING_CONFIRMED = "Бронирование №%d подтверждено: %s, %s";

@@ -25,14 +25,7 @@ import com.mongodb.client.model.Updates;
 import ru.sfedu.booking.Constants;
 import ru.sfedu.booking.exception.DataSourceException;
 
-/**
- * Общая реализация CRUD для MongoDB. Один класс работает со всеми сущностями,
- * различия между ними описаны в EntitySettings.
- *
- * @param <T>  класс сущности
- * @param <ID> тип идентификатора
- */
-public class MongoEntityRepository<T, ID> implements MongoRepository<T, ID> {
+public class MongoEntityRepository<T, ID> implements EntityRepository<T, ID> {
 
     private static final Logger log = Logger.getLogger(MongoEntityRepository.class);
 
@@ -41,11 +34,6 @@ public class MongoEntityRepository<T, ID> implements MongoRepository<T, ID> {
     private final MongoCollection<Document> collection;
     private final MongoCollection<Document> counters;
 
-    /**
-     * @param database       база данных
-     * @param collectionName имя коллекции
-     * @param settings       настройки сущности
-     */
     public MongoEntityRepository(MongoDatabase database, String collectionName, EntitySettings<T, ID> settings) {
         this.settings = settings;
         this.collectionName = collectionName;
@@ -162,11 +150,6 @@ public class MongoEntityRepository<T, ID> implements MongoRepository<T, ID> {
         return deleted;
     }
 
-    /**
-     * Удаляет все записи сущности.
-     *
-     * @return сколько записей удалено
-     */
     public long deleteAll() {
         long deleted = execute("deleteAll", () -> collection.deleteMany(ownType()).getDeletedCount());
         log.info("deleteAll[0]: collection = " + collectionName + ", deleted = " + deleted);

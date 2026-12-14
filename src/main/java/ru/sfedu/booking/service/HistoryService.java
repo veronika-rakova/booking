@@ -137,6 +137,10 @@ public class HistoryService {
         }
         try {
             Path file = Paths.get(path).toAbsolutePath();
+            if (file.getParent() == null) {
+                log.error("exportHistoryToFile[4]: path is not a file: " + path);
+                return false;
+            }
             Files.createDirectories(file.getParent());
             Files.write(file, exportHistoryToCsv(history), StandardCharsets.UTF_8);
             log.info("exportHistoryToFile[2]: history is written to " + file);

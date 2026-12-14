@@ -13,6 +13,7 @@ import org.apache.log4j.Logger;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -100,6 +101,24 @@ public final class JsonConverter {
             return result;
         } catch (Exception ex) {
             log.error("mapToObject[2]: " + ex.getMessage());
+            throw new ClassCastException(ex.getMessage());
+        }
+    }
+
+    public static String toJson(Object object) {
+        try {
+            return MAPPER.writeValueAsString(object);
+        } catch (JsonProcessingException ex) {
+            log.error("toJson[0]: " + ex.getMessage());
+            throw new ClassCastException(ex.getMessage());
+        }
+    }
+
+    public static Map<String, Object> fromJson(String json) {
+        try {
+            return MAPPER.readValue(json, MAP_TYPE);
+        } catch (JsonProcessingException ex) {
+            log.error("fromJson[0]: " + ex.getMessage());
             throw new ClassCastException(ex.getMessage());
         }
     }

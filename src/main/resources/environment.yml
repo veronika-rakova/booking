@@ -25,3 +25,21 @@ mongo:
     database: booking_history_test
     collection: history_test
   timeout: 2000
+data:
+  csv:
+    path: data/rooms.csv
+  xml:
+    path: data/rooms.xml
+storage:
+  type: mongo
+  files:
+    path: data/storage
+jdbc:
+  hsql:
+    url: "jdbc:hsqldb:file:data/hsql/booking;sql.syntax_mys=true;shutdown=true"
+    user: SA
+    password: ""
+  mysql:
+    url: "jdbc:mysql://localhost:3306/booking?sslMode=DISABLED&allowPublicKeyRetrieval=true&connectTimeout=2000"
+    user: booking
+    password: booking

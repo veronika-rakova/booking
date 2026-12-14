@@ -31,4 +31,30 @@
         </test>
         <timeout>2000</timeout>
     </mongo>
+    <data>
+        <csv>
+            <path>data/rooms.csv</path>
+        </csv>
+        <xml>
+            <path>data/rooms.xml</path>
+        </xml>
+    </data>
+    <storage>
+        <type>mongo</type>
+        <files>
+            <path>data/storage</path>
+        </files>
+    </storage>
+    <jdbc>
+        <hsql>
+            <url>jdbc:hsqldb:file:data/hsql/booking;sql.syntax_mys=true;shutdown=true</url>
+            <user>SA</user>
+            <password></password>
+        </hsql>
+        <mysql>
+            <url>jdbc:mysql://localhost:3306/booking?sslMode=DISABLED&amp;allowPublicKeyRetrieval=true&amp;connectTimeout=2000</url>
+            <user>booking</user>
+            <password>booking</password>
+        </mysql>
+    </jdbc>
 </environment>

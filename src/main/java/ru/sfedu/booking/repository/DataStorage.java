@@ -1,56 +1,66 @@
 package ru.sfedu.booking.repository;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 
 import com.mongodb.client.MongoDatabase;
 
+import ru.sfedu.booking.Constants;
 import ru.sfedu.booking.model.history.HistoryContent;
-import ru.sfedu.booking.model.users.User;
 
-/**
- * Набор репозиториев всех сущностей: либо поверх MongoDB, либо в памяти.
- */
 public final class DataStorage {
 
-    private final Map<Class<?>, MongoRepository<?, Long>> repositories = new HashMap<>();
-    private final MongoRepository<HistoryContent, UUID> history;
+    private static final List<EntitySettings<?, Long>> ENTITIES = allEntities();
 
-    private DataStorage(MongoRepository<HistoryContent, UUID> history) {
+    private final Map<Class<?>, EntityRepository<?, Long>> repositories = new HashMap<>();
+    private EntityRepository<HistoryContent, UUID> history;
+
+    private DataStorage(EntityRepository<HistoryContent, UUID> history) {
         this.history = history;
     }
 
-    /**
-     * Создаёт хранилище поверх MongoDB.
-     *
-     * @param database          база данных
-     * @param historyCollection имя коллекции с историей изменений
-     * @return готовое хранилище
-     */
+    private static List<EntitySettings<?, Long>> allEntities() {
+        List<EntitySettings<?, Long>> result = new ArrayList<>(EntityCatalog.LINKED);
+        result.add(EntityCatalog.CLIENT);
+        result.add(EntityCatalog.ADMIN);
+        return result;
+    }
+
     public static DataStorage mongo(MongoDatabase database, String historyCollection) {
         DataStorage storage = new DataStorage(new MongoHistoryRepository(database, historyCollection));
-        EntityCatalog.LINKED.forEach(settings -> storage.addMongo(database, settings));
-        storage.addMongo(database, EntityCatalog.CLIENT);
-        storage.addMongo(database, EntityCatalog.ADMIN);
+        ENTITIES.forEach(settings -> storage.addMongo(database, settings));
         return storage;
     }
 
-    /**
-     * Создаёт временное хранилище в памяти: данные живут, пока работает программа.
-     *
-     * @return готовое хранилище
-     */
+    public static DataStorage jdbc(JdbcConnection connection) {
+        DataStorage storage = new DataStorage(new JdbcEntityRepository<>(connection, EntityCatalog.HISTORY));
+        ENTITIES.forEach(settings -> storage.addJdbc(connection, settings));
+        return storage;
+    }
+
     public static DataStorage inMemory() {
-        DataStorage storage = new DataStorage(
-                new InMemoryRepository<>(EntityCatalog.HISTORY, new InMemoryRepository.Records()));
-        for (EntitySettings<?, Long> settings : EntityCatalog.LINKED) {
-            InMemoryRepository.Records records = new InMemoryRepository.Records();
-            storage.addInMemory(settings, records);
-            if (settings.getType() == User.class) {
-                storage.addInMemory(EntityCatalog.CLIENT, records);
-                storage.addInMemory(EntityCatalog.ADMIN, records);
-            }
+        return records(name -> new RecordStore());
+    }
+
+    public static DataStorage csv(Path directory) {
+        return records(name -> new CsvRecordStore(directory.resolve(name + Constants.CSV_EXTENSION)));
+    }
+
+    public static DataStorage xml(Path directory) {
+        return records(name -> new XmlRecordStore(directory.resolve(name + Constants.XML_EXTENSION)));
+    }
+
+    private static DataStorage records(Function<String, RecordStore> storeFactory) {
+        DataStorage storage = new DataStorage(new RecordRepository<>(
+                storeFactory.apply(Constants.COLLECTION_HISTORY), EntityCatalog.HISTORY));
+        Map<String, RecordStore> stores = new HashMap<>();
+        for (EntitySettings<?, Long> settings : ENTITIES) {
+            storage.addRecords(stores.computeIfAbsent(settings.getCollection(), storeFactory), settings);
         }
         return storage;
     }
@@ -59,23 +69,24 @@ public final class DataStorage {
         repositories.put(settings.getType(), new MongoEntityRepository<>(database, settings.getCollection(), settings));
     }
 
-    private <T> void addInMemory(EntitySettings<T, Long> settings, InMemoryRepository.Records records) {
-        repositories.put(settings.getType(), new InMemoryRepository<>(settings, records));
+    private <T> void addJdbc(JdbcConnection connection, EntitySettings<T, Long> settings) {
+        repositories.put(settings.getType(), new JdbcEntityRepository<>(connection, settings));
     }
 
-    /**
-     * Возвращает репозиторий сущности.
-     *
-     * @param type класс сущности, например Room.class
-     * @param <T>  класс сущности
-     * @return репозиторий этой сущности
-     */
+    private <T> void addRecords(RecordStore store, EntitySettings<T, Long> settings) {
+        repositories.put(settings.getType(), new RecordRepository<>(store, settings));
+    }
+
     @SuppressWarnings("unchecked")
-    public <T> MongoRepository<T, Long> repository(Class<T> type) {
-        return (MongoRepository<T, Long>) repositories.get(type);
+    public <T> EntityRepository<T, Long> repository(Class<T> type) {
+        return (EntityRepository<T, Long>) repositories.get(type);
     }
 
-    public MongoRepository<HistoryContent, UUID> history() {
+    public EntityRepository<HistoryContent, UUID> history() {
         return history;
+    }
+
+    void keepHistoryIn(EntityRepository<HistoryContent, UUID> repository) {
+        this.history = repository;
     }
 }

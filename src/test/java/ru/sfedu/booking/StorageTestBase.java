@@ -5,45 +5,46 @@ import java.util.List;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
+import org.junit.rules.TemporaryFolder;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 
 import ru.sfedu.booking.repository.DataStorage;
+import ru.sfedu.booking.repository.JdbcConnection;
 import ru.sfedu.booking.repository.MongoConnection;
+import ru.sfedu.booking.repository.StorageType;
+import ru.sfedu.booking.repository.TestJdbc;
 import ru.sfedu.booking.repository.TestMongo;
 import ru.sfedu.booking.utils.PropertiesConfigurationUtil;
 
-/**
- * Запускает каждый тест дважды: на хранилище в памяти и на тестовой базе MongoDB.
- * Если MongoDB не запущена, вторая половина пропускается.
- */
 @RunWith(Parameterized.class)
 public abstract class StorageTestBase {
 
-    private static final String MEMORY = "memory";
-    private static final String MONGO = "mongo";
-
     @Parameterized.Parameter
-    public String mode;
+    public StorageType mode;
+
+    @Rule
+    public TemporaryFolder dataFolder = new TemporaryFolder();
 
     protected BookingClient api;
     protected TestEntities entities;
+    private JdbcConnection connection;
 
     @Parameterized.Parameters(name = "{0}")
-    public static List<String> modes() {
-        return Arrays.asList(MEMORY, MONGO);
+    public static List<StorageType> modes() {
+        return Arrays.asList(StorageType.values());
     }
 
     @Before
     public void setUpStorage() {
-        if (MONGO.equals(mode)) {
-            MongoConnection connection = TestMongo.connectOrSkip();
-            connection.getDatabase().drop();
-            TestMongo.close(connection);
-            api = newMongoClient();
-        } else {
-            api = new BookingClient(DataStorage.inMemory());
-        }
+        api = switch (mode) {
+            case MEMORY -> new BookingClient(DataStorage.inMemory());
+            case MONGO -> newCleanMongoClient();
+            case HSQL, MYSQL -> newCleanJdbcClient();
+            case CSV -> new BookingClient(DataStorage.csv(dataFolder.getRoot().toPath()));
+            case XML -> new BookingClient(DataStorage.xml(dataFolder.getRoot().toPath()));
+        };
         entities = new TestEntities(api);
     }
 
@@ -52,6 +53,21 @@ public abstract class StorageTestBase {
         if (api != null) {
             api.close();
         }
+        if (connection != null) {
+            connection.close();
+        }
+    }
+
+    private BookingClient newCleanJdbcClient() {
+        connection = TestJdbc.connectOrSkip(mode);
+        return new BookingClient(DataStorage.jdbc(connection));
+    }
+
+    private static BookingClient newCleanMongoClient() {
+        MongoConnection connection = TestMongo.connectOrSkip();
+        connection.getDatabase().drop();
+        TestMongo.close(connection);
+        return newMongoClient();
     }
 
     public static BookingClient newMongoClient() {

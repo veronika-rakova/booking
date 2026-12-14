@@ -12,10 +12,10 @@ import ru.sfedu.booking.model.history.HistoryStatus;
 import ru.sfedu.booking.repository.DataStorage;
 import ru.sfedu.booking.repository.EntityCatalog;
 import ru.sfedu.booking.repository.EntityGraph;
+import ru.sfedu.booking.repository.EntityRepository;
 import ru.sfedu.booking.repository.EntitySettings;
 import ru.sfedu.booking.repository.EntitySettings.Reference;
 import ru.sfedu.booking.repository.EntitySettings.UniqueField;
-import ru.sfedu.booking.repository.MongoRepository;
 
 /**
  * CRUD одной сущности с проверками: правильность полей, уникальность, существование связанных записей,
@@ -30,7 +30,7 @@ public class CrudService<T, ID> {
 
     private final DataStorage storage;
     private final EntitySettings<T, ID> settings;
-    private final MongoRepository<T, ID> repository;
+    private final EntityRepository<T, ID> repository;
     private final HistoryRecorder recorder;
     private final String name;
 
@@ -40,7 +40,7 @@ public class CrudService<T, ID> {
      * @param repository репозиторий сущности
      * @param recorder   запись истории изменений
      */
-    public CrudService(DataStorage storage, EntitySettings<T, ID> settings, MongoRepository<T, ID> repository,
+    public CrudService(DataStorage storage, EntitySettings<T, ID> settings, EntityRepository<T, ID> repository,
                        HistoryRecorder recorder) {
         this.storage = storage;
         this.settings = settings;
@@ -241,12 +241,17 @@ public class CrudService<T, ID> {
     }
 
     private <E> boolean isTaken(EntitySettings<E, Long> other, String field, Object value, ID ownId) {
-        for (E found : storage.repository(other.getType()).findByField(field, value)) {
-            if (!other.getId(found).equals(ownId)) {
+        for (E found : storage.repository(other.getType()).findAll()) {
+            Object stored = other.toMap(found).get(field);
+            if (stored != null && isSameValue(stored, value) && !other.getId(found).equals(ownId)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private boolean isSameValue(Object first, Object second) {
+        return String.valueOf(first).trim().equalsIgnoreCase(String.valueOf(second).trim());
     }
 
     private boolean isUsed(ID id) {
@@ -266,7 +271,7 @@ public class CrudService<T, ID> {
     private <E> void removeOwned(EntitySettings<E, Long> other, ID id) {
         for (Reference<E> reference : other.getReferences()) {
             if (pointsHere(reference) && reference.owned()) {
-                MongoRepository<E, Long> owned = storage.repository(other.getType());
+                EntityRepository<E, Long> owned = storage.repository(other.getType());
                 owned.findByField(reference.storedField(), id).forEach(entity -> owned.deleteById(other.getId(entity)));
             }
         }

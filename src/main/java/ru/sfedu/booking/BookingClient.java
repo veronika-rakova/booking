@@ -34,7 +34,8 @@ import ru.sfedu.booking.model.users.Admin;
 import ru.sfedu.booking.model.users.Client;
 import ru.sfedu.booking.repository.DataStorage;
 import ru.sfedu.booking.repository.EntityCatalog;
-import ru.sfedu.booking.repository.MongoConnection;
+import ru.sfedu.booking.repository.StorageSession;
+import ru.sfedu.booking.repository.StorageType;
 import ru.sfedu.booking.service.BookingService;
 import ru.sfedu.booking.service.CrudService;
 import ru.sfedu.booking.service.HistoryRecorder;
@@ -49,7 +50,7 @@ import ru.sfedu.booking.utils.ConfigurationUtil;
 import ru.sfedu.booking.utils.PropertiesConfigurationUtil;
 
 /**
- * Единая точка входа в приложение. Создаёт и держит подключение к MongoDB, даёт CRUD по всем сущностям
+ * Единая точка входа в приложение. Открывает хранилище и подключение к MongoDB, даёт CRUD по всем сущностям
  * и бизнес-операции. Каждая изменяющая операция записывается в историю: SUCCESS — выполнена, FAULT — отказ.
  *
  * <p>Методы бывают двух видов: с id (работают с сохранёнными данными) и со списками (работают
@@ -67,84 +68,90 @@ public class BookingClient implements AutoCloseable {
     private final StatisticsService statisticsService = new StatisticsService();
     private final ReviewService reviewService = new ReviewService();
 
-    private final MongoConnection connection;
+    private final StorageSession session;
     private final DataStorage storage;
     private final HistoryRecorder recorder;
     private final StoredDataService stored;
 
     /**
-     * Подключается к рабочей базе, параметры берутся из environment.properties.
+     * Открывает хранилище, указанное в environment.properties под ключом storage.type.
      */
     public BookingClient() {
-        this(new PropertiesConfigurationUtil(), Constants.MONGO_DATABASE, Constants.MONGO_COLLECTION);
+        this(new PropertiesConfigurationUtil());
     }
 
     /**
-     * Подключается к базе, имя которой лежит в конфигурации под указанным ключом.
+     * Открывает хранилище, указанное в конфигурации под ключом storage.type.
+     *
+     * @param config источник настроек: properties, yml или xml
+     */
+    public BookingClient(ConfigurationUtil config) {
+        this(config, StorageType.fromConfig(config));
+    }
+
+    /**
+     * Открывает хранилище выбранного типа, адреса берутся из конфигурации.
+     *
+     * @param config источник настроек
+     * @param type   тип хранилища
+     */
+    public BookingClient(ConfigurationUtil config, StorageType type) {
+        this(new StorageSession(config, type, Constants.MONGO_DATABASE, Constants.MONGO_COLLECTION));
+    }
+
+    /**
+     * Подключается к базе MongoDB, имя которой лежит в конфигурации под указанным ключом.
      *
      * @param config               источник настроек
      * @param databaseKey          ключ имени базы
      * @param historyCollectionKey ключ имени коллекции истории
      */
     public BookingClient(ConfigurationUtil config, String databaseKey, String historyCollectionKey) {
-        this(connect(config, databaseKey), config.getString(historyCollectionKey).orElse(Constants.COLLECTION_HISTORY));
+        this(new StorageSession(config, StorageType.MONGO, databaseKey, historyCollectionKey));
     }
 
     /**
-     * Работает с готовым хранилищем без подключения к MongoDB. Нужен для тестов.
+     * Работает с готовым хранилищем. Нужен для тестов.
      *
      * @param storage хранилище, например DataStorage.inMemory()
      */
     public BookingClient(DataStorage storage) {
-        this(null, storage);
+        this(new StorageSession(storage));
     }
 
-    private BookingClient(Optional<MongoConnection> connected, String historyCollection) {
-        this(connected.orElse(null), connected.isPresent()
-                ? DataStorage.mongo(connected.get().getDatabase(), historyCollection)
-                : DataStorage.inMemory());
-    }
-
-    private BookingClient(MongoConnection connection, DataStorage storage) {
-        this.connection = connection;
-        this.storage = storage;
+    private BookingClient(StorageSession session) {
+        this.session = session;
+        this.storage = session.getStorage();
         this.recorder = new HistoryRecorder(storage.history());
         this.stored = new StoredDataService(storage, recorder, roomService, bookingService, paymentService,
                 promoCodeService, reviewService);
-        log.info("BookingClient[0]: application started, MongoDB is used = " + (connection != null));
+        log.info("BookingClient[0]: application started, storage = " + session.getType());
     }
 
-    private static Optional<MongoConnection> connect(ConfigurationUtil config, String databaseKey) {
-        try {
-            MongoConnection connection = new MongoConnection(config, databaseKey);
-            if (connection.isAvailable()) {
-                return Optional.of(connection);
-            }
-            connection.close();
-        } catch (DataSourceException e) {
-            log.error("connect[0]: " + e.getMessage());
-        }
-        log.error("connect[1]: MongoDB is not available, data and history are kept in memory until the program stops");
-        return Optional.empty();
+    /**
+     * Показывает, где сейчас хранятся данные.
+     *
+     * @return тип хранилища; MEMORY, если выбранное хранилище недоступно
+     */
+    public StorageType getStorageType() {
+        return session.getType();
     }
 
     /**
      * Проверяет, подключено ли приложение к MongoDB прямо сейчас.
      *
-     * @return true — сервер отвечает, false — данные хранятся только в памяти или связь потеряна
+     * @return true — сервер отвечает, false — подключения нет или связь потеряна
      */
     public boolean isMongoAvailable() {
-        return connection != null && connection.isAvailable();
+        return session.isMongoAvailable();
     }
 
     /**
-     * Закрывает подключение к MongoDB. В try-with-resources вызывается автоматически.
+     * Закрывает все подключения. В try-with-resources вызывается автоматически.
      */
     @Override
     public void close() {
-        if (connection != null) {
-            connection.close();
-        }
+        session.close();
         log.info("close[0]: application stopped");
     }
 
@@ -206,8 +213,6 @@ public class BookingClient implements AutoCloseable {
         log.info("User Working Directory: " + System.getProperty("user.dir"));
         log.info("Test INFO logging.");
     }
-
-    // ---------- CRUD по каждой сущности ----------
 
     /**
      * CRUD клиентов.
@@ -317,8 +322,6 @@ public class BookingClient implements AutoCloseable {
         return new CrudService<>(storage, EntityCatalog.HISTORY, storage.history(), recorder);
     }
 
-    // ---------- Клиенты ----------
-
     /**
      * Регистрирует клиента: email должен быть правильным и незанятым, статус становится ACTIVE.
      *
@@ -329,8 +332,6 @@ public class BookingClient implements AutoCloseable {
     public Optional<Client> registerClient(Client client, LocalDateTime now) {
         return execute("registerClient", Client.class, client, () -> stored.registerClient(client, now));
     }
-
-    // ---------- Просмотр помещений ----------
 
     /**
      * Возвращает сохранённые помещения со статусом AVAILABLE.
@@ -418,8 +419,6 @@ public class BookingClient implements AutoCloseable {
         return roomService.getRoomInfo(rooms, roomId);
     }
 
-    // ---------- Управление помещениями ----------
-
     /**
      * Добавляет помещение и его слоты доступности в хранилище.
      *
@@ -487,8 +486,6 @@ public class BookingClient implements AutoCloseable {
         return execute("deleteRoom", Room.class, params(Constants.FIELD_ID, roomId),
                 () -> roomService.deleteRoom(rooms, bookings, roomId) ? room : Optional.empty()).isPresent();
     }
-
-    // ---------- Бронирования ----------
 
     /**
      * Создаёт и сохраняет бронирование: проверяет клиента, помещение, вместимость, слоты и пересечения.
@@ -655,8 +652,6 @@ public class BookingClient implements AutoCloseable {
         return completed;
     }
 
-    // ---------- Оплата, возврат и промокоды ----------
-
     /**
      * Выбирает способ оплаты.
      *
@@ -790,8 +785,6 @@ public class BookingClient implements AutoCloseable {
                 () -> promoCodeService.deactivatePromoCode(promoCodes, code));
     }
 
-    // ---------- История бронирований ----------
-
     /**
      * Возвращает сохранённые бронирования клиента, новые сверху.
      *
@@ -906,8 +899,6 @@ public class BookingClient implements AutoCloseable {
         return clientExists && historyService.exportHistoryToFile(getBookingHistory(clientId), path);
     }
 
-    // ---------- Статистика ----------
-
     /**
      * Считает сохранённые неотменённые бронирования по помещениям.
      *
@@ -965,8 +956,6 @@ public class BookingClient implements AutoCloseable {
     public Map<PaymentMethod, BigDecimal> getPaymentStatistics(List<Payment> payments) {
         return statisticsService.getPaymentStatistics(payments);
     }
-
-    // ---------- Отзывы ----------
 
     /**
      * Оставляет отзыв о сохранённом завершённом бронировании. Оплаченное и уже прошедшее завершается само.
@@ -1039,8 +1028,6 @@ public class BookingClient implements AutoCloseable {
         return reviewService.getAverageRating(bookings, roomId);
     }
 
-    // ---------- Уведомления ----------
-
     /**
      * Создаёт напоминания об оплаченных бронированиях на ближайшие сутки. Повторно одно и то же не создаётся.
      *
@@ -1064,5 +1051,4 @@ public class BookingClient implements AutoCloseable {
     public List<Notification> getNotifications(Long clientId) {
         return notifications().findByField(Constants.REF_USER, clientId);
     }
-
 }

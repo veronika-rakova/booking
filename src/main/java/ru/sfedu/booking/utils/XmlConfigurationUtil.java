@@ -102,7 +102,7 @@ public class XmlConfigurationUtil extends AbstractConfigurationUtil {
             return Optional.empty();
         }
         String value = element.get().getTextContent().trim();
-        log.debug("getString[2]: key = " + key + ", value = " + value);
+        log.debug("getString[2]: value is found, key = " + key);
         return Optional.of(value);
     }
 
