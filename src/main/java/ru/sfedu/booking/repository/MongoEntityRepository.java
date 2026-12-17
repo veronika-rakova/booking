@@ -34,7 +34,11 @@ public class MongoEntityRepository<T, ID> implements EntityRepository<T, ID> {
     private final MongoCollection<Document> collection;
     private final MongoCollection<Document> counters;
 
-    public MongoEntityRepository(MongoDatabase database, String collectionName, EntitySettings<T, ID> settings) {
+    private final RollbackJournal journal;
+
+    public MongoEntityRepository(MongoDatabase database, String collectionName, EntitySettings<T, ID> settings,
+                                 RollbackJournal journal) {
+        this.journal = journal;
         this.settings = settings;
         this.collectionName = collectionName;
         this.collection = database.getCollection(collectionName);
@@ -65,6 +69,7 @@ public class MongoEntityRepository<T, ID> implements EntityRepository<T, ID> {
             log.warn("insert[0]: id " + id + " already exists in " + collectionName);
             return false;
         }
+        journal.onRollback(() -> execute("undoCreate", () -> collection.deleteOne(byId(id))));
         if (!generated && id instanceof Long) {
             raiseCounter(id);
         }
@@ -133,8 +138,11 @@ public class MongoEntityRepository<T, ID> implements EntityRepository<T, ID> {
             return false;
         }
         ID id = settings.getId(entity);
-        boolean updated = execute("update",
-                () -> collection.replaceOne(byId(id), toDocument(entity)).getMatchedCount() > 0);
+        Document previous = execute("update", () -> collection.findOneAndReplace(byId(id), toDocument(entity)));
+        boolean updated = previous != null;
+        if (updated) {
+            journal.onRollback(() -> execute("undoUpdate", () -> collection.replaceOne(byId(id), previous)));
+        }
         log.info("update[1]: collection = " + collectionName + ", id = " + id + ", updated = " + updated);
         return updated;
     }
@@ -145,7 +153,11 @@ public class MongoEntityRepository<T, ID> implements EntityRepository<T, ID> {
             log.error("deleteById[0]: id is null, collection = " + collectionName);
             return false;
         }
-        boolean deleted = execute("deleteById", () -> collection.deleteOne(byId(id)).getDeletedCount() > 0);
+        Document previous = execute("deleteById", () -> collection.findOneAndDelete(byId(id)));
+        boolean deleted = previous != null;
+        if (deleted) {
+            journal.onRollback(() -> execute("undoDelete", () -> collection.insertOne(previous)));
+        }
         log.info("deleteById[1]: collection = " + collectionName + ", id = " + id + ", deleted = " + deleted);
         return deleted;
     }

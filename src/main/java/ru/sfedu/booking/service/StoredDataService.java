@@ -28,19 +28,15 @@ import ru.sfedu.booking.model.users.UserStatus;
 import ru.sfedu.booking.repository.DataStorage;
 import ru.sfedu.booking.repository.EntityCatalog;
 import ru.sfedu.booking.repository.EntityGraph;
+import ru.sfedu.booking.repository.EntityLoader;
 import ru.sfedu.booking.repository.EntitySettings;
 
-/**
- * Бизнес-операции на сохранённых данных. Каждая операция идёт по одной схеме:
- * прочитать данные со связями → применить правило из сервиса → сохранить изменённые объекты.
- * При сбое хранилища выбрасывается DataSourceException, её обрабатывает BookingClient.
- */
 public class StoredDataService {
 
     private static final Logger log = Logger.getLogger(StoredDataService.class);
 
     private final DataStorage storage;
-    private final HistoryRecorder recorder;
+    private final AuditedExecutor executor;
     private final RoomService roomService;
     private final BookingService bookingService;
     private final PaymentService paymentService;
@@ -48,11 +44,11 @@ public class StoredDataService {
     private final ReviewService reviewService;
     private final NotificationService notificationService = new NotificationService();
 
-    public StoredDataService(DataStorage storage, HistoryRecorder recorder, RoomService roomService,
+    public StoredDataService(DataStorage storage, AuditedExecutor executor, RoomService roomService,
                              BookingService bookingService, PaymentService paymentService,
                              PromoCodeService promoCodeService, ReviewService reviewService) {
         this.storage = storage;
-        this.recorder = recorder;
+        this.executor = executor;
         this.roomService = roomService;
         this.bookingService = bookingService;
         this.paymentService = paymentService;
@@ -60,15 +56,8 @@ public class StoredDataService {
         this.reviewService = reviewService;
     }
 
-    /**
-     * Даёт CRUD-операции для сущности.
-     *
-     * @param settings настройки сущности из EntityCatalog
-     * @param <T>      класс сущности
-     * @return CRUD этой сущности
-     */
     public <T> CrudService<T, Long> crud(EntitySettings<T, Long> settings) {
-        return new CrudService<>(storage, settings, storage.repository(settings.getType()), recorder);
+        return new CrudService<>(storage, settings, storage.repository(settings.getType()), executor);
     }
 
     public <T> List<T> readAll(Class<T> type) {
@@ -76,7 +65,7 @@ public class StoredDataService {
     }
 
     public <T> Optional<T> read(Class<T> type, Long id) {
-        return new EntityGraph(storage).find(type, id);
+        return new EntityLoader(storage).find(type, id);
     }
 
     public Optional<Client> registerClient(Client client, LocalDateTime now) {
@@ -103,7 +92,7 @@ public class StoredDataService {
             for (AvailabilitySlot slot : room.getSlots()) {
                 slot.setId(null);
                 slot.setRoom(room);
-                crud(EntityCatalog.SLOT).insert(slot);
+                required(crud(EntityCatalog.SLOT).insert(slot), "slot");
             }
         }
         return saved;
@@ -218,8 +207,15 @@ public class StoredDataService {
             return false;
         }
         invoice.setNumber(Constants.INVOICE_NUMBER_PREFIX + payment.getId());
-        return crud(EntityCatalog.INVOICE).insert(invoice).isPresent()
-                && crud(EntityCatalog.BOOKING).modify(payment.getBooking()).isPresent();
+        required(crud(EntityCatalog.INVOICE).insert(invoice), "invoice");
+        required(crud(EntityCatalog.BOOKING).modify(payment.getBooking()), "booking");
+        return true;
+    }
+
+    private static void required(Optional<?> saved, String step) {
+        if (saved.isEmpty()) {
+            throw new DataSourceException(String.format(Constants.ERROR_STEP_REFUSED, step));
+        }
     }
 
     public Optional<Refund> refundPayment(Long bookingId, String reason, LocalDateTime now) {
@@ -230,8 +226,10 @@ public class StoredDataService {
         }
         refund.get().setId(null);
         Optional<Refund> saved = crud(EntityCatalog.REFUND).insert(refund.get());
-        return saved.isPresent() && crud(EntityCatalog.PAYMENT).modify(booking.getPayment()).isPresent()
-                ? saved : Optional.empty();
+        if (saved.isPresent()) {
+            required(crud(EntityCatalog.PAYMENT).modify(booking.getPayment()), "payment");
+        }
+        return saved;
     }
 
     public Optional<PromoCode> createPromoCode(String code, int discountPercent, LocalDate validFrom, LocalDate validTo) {
@@ -248,10 +246,14 @@ public class StoredDataService {
 
     public Optional<Review> leaveReview(Long bookingId, int rating, String comment, LocalDateTime now) {
         Booking booking = read(Booking.class, bookingId).orElse(null);
-        bookingService.completeBooking(booking, now).ifPresent(crud(EntityCatalog.BOOKING)::modify);
+        Optional<Booking> completed = bookingService.completeBooking(booking, now);
         Optional<Review> review = reviewService.leaveReview(booking, rating, comment, now);
         review.ifPresent(created -> created.setId(null));
-        return review.flatMap(crud(EntityCatalog.REVIEW)::insert);
+        Optional<Review> saved = review.flatMap(crud(EntityCatalog.REVIEW)::insert);
+        if (saved.isPresent() && completed.isPresent()) {
+            required(crud(EntityCatalog.BOOKING).modify(completed.get()), "booking");
+        }
+        return saved;
     }
 
     public List<Booking> completeFinishedBookings(LocalDateTime now) {
@@ -291,10 +293,7 @@ public class StoredDataService {
     }
 
     private void sendNotification(NotificationType type, Booking booking, LocalDateTime now) {
-        try {
-            crud(EntityCatalog.NOTIFICATION).insert(notificationService.createNotification(type, booking, now));
-        } catch (DataSourceException e) {
-            log.error("sendNotification[0]: operation is done, but notification is not saved: " + e.getMessage());
-        }
+        Notification notification = notificationService.createNotification(type, booking, now);
+        required(crud(EntityCatalog.NOTIFICATION).insert(notification), "notification");
     }
 }

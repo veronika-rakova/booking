@@ -38,7 +38,8 @@ public class StorageSession implements AutoCloseable {
             this.storage = DataStorage.inMemory();
         }
         if (mongo != null) {
-            storage.keepHistoryIn(new MongoHistoryRepository(mongo.getDatabase(), historyCollection));
+            storage.keepHistoryIn(new MongoHistoryRepository(mongo.getDatabase(), historyCollection,
+                    storage.journal()));
         }
         log.info("StorageSession[1]: entities are stored in " + this.type + ", history is stored in "
                 + (mongo != null ? StorageType.MONGO : this.type));

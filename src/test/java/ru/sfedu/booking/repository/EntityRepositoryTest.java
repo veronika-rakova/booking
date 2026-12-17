@@ -1,5 +1,7 @@
 package ru.sfedu.booking.repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
@@ -30,8 +32,7 @@ public class EntityRepositoryTest {
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
 
-    private MongoConnection mongo;
-    private JdbcConnection jdbc;
+    private TestStorage testStorage;
     private EntityRepository<Room, Long> rooms;
     private EntityRepository<HistoryContent, UUID> history;
     private TestEntities entities;
@@ -43,36 +44,17 @@ public class EntityRepositoryTest {
 
     @Before
     public void setUp() {
-        DataStorage storage = openCleanStorage();
+        testStorage = new TestStorage(type, folder.getRoot().toPath());
+        DataStorage storage = testStorage.get();
         rooms = storage.repository(Room.class);
         history = storage.history();
         entities = new TestEntities(new BookingClient(storage));
     }
 
-    private DataStorage openCleanStorage() {
-        return switch (type) {
-            case MEMORY -> DataStorage.inMemory();
-            case CSV -> DataStorage.csv(folder.getRoot().toPath());
-            case XML -> DataStorage.xml(folder.getRoot().toPath());
-            case HSQL, MYSQL -> {
-                jdbc = TestJdbc.connectOrSkip(type);
-                yield DataStorage.jdbc(jdbc);
-            }
-            case MONGO -> {
-                mongo = TestMongo.connectOrSkip();
-                mongo.getDatabase().drop();
-                yield DataStorage.mongo(mongo.getDatabase(), Constants.COLLECTION_HISTORY);
-            }
-        };
-    }
-
     @After
     public void tearDown() {
-        if (jdbc != null) {
-            jdbc.close();
-        }
-        if (mongo != null) {
-            TestMongo.close(mongo);
+        if (testStorage != null) {
+            testStorage.close();
         }
     }
 
@@ -88,6 +70,24 @@ public class EntityRepositoryTest {
         Assert.assertEquals(20, rooms.findByField(Constants.FIELD_NAME, room.getName()).get(0).getCapacity());
         Assert.assertTrue(rooms.deleteById(room.getId()));
         Assert.assertFalse(rooms.findById(room.getId()).isPresent());
+    }
+
+    @Test
+    public void testNullAndBoundaryValues() {
+        Room room = entities.newRoom();
+        room.setDescription(null);
+        room.setBuilding(null);
+        room.setCreatedAt(LocalDateTime.of(2024, 2, 29, 23, 59, 59, 123456000));
+        room.setHourlyRate(new BigDecimal("9999999999.99"));
+        room.setFloor(-1);
+        room.setAreaSqm(0.1);
+        rooms.create(room);
+        Room found = rooms.findById(room.getId()).orElseThrow();
+        Assert.assertEquals(EntityCatalog.ROOM.toMap(room), EntityCatalog.ROOM.toMap(found));
+        Assert.assertNull(found.getDescription());
+        room.setCreatedAt(null);
+        Assert.assertTrue(rooms.update(room));
+        Assert.assertNull(rooms.findById(room.getId()).orElseThrow().getCreatedAt());
     }
 
     @Test

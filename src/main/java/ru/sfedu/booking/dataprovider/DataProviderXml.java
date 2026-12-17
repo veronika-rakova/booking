@@ -54,10 +54,20 @@ public class DataProviderXml extends AbstractFileDataProvider {
         List<RoomXml> items = root.getRooms() == null ? new ArrayList<>() : root.getRooms();
         List<Room> rooms = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {
-            rooms.add(RoomXmlMapper.toRoom(items.get(i), i + 1));
+            rooms.add(toRoom(file, items.get(i), i + 1));
         }
         log.debug("readRecords[2]: records read = " + rooms.size());
         return rooms;
+    }
+
+    private Room toRoom(Path file, RoomXml item, int record) {
+        try {
+            return RoomXmlMapper.toRoom(item, record);
+        } catch (RuntimeException e) {
+            String message = String.format(Constants.ERROR_FORMAT, file, e.getMessage());
+            log.error("toRoom[0]: " + message);
+            throw new DataSourceException(message, e);
+        }
     }
 
     @Override

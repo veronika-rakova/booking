@@ -19,16 +19,16 @@ import ru.sfedu.booking.Constants;
 import ru.sfedu.booking.model.history.HistoryContent;
 import ru.sfedu.booking.model.history.HistoryStatus;
 
-/**
- * История изменений в MongoDB. CRUD наследуется от общего репозитория,
- * здесь только особый вид документа (UUID строкой, дата типа Date) и поиск по полям.
- */
 public class MongoHistoryRepository extends MongoEntityRepository<HistoryContent, UUID> implements HistoryRepository {
 
     private static final Logger log = Logger.getLogger(MongoHistoryRepository.class);
 
     public MongoHistoryRepository(MongoDatabase database, String collectionName) {
-        super(database, collectionName, EntityCatalog.HISTORY);
+        this(database, collectionName, new RollbackJournal());
+    }
+
+    public MongoHistoryRepository(MongoDatabase database, String collectionName, RollbackJournal journal) {
+        super(database, collectionName, EntityCatalog.HISTORY, journal);
     }
 
     @Override

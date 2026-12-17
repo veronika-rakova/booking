@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.junit.Assert;
 import org.junit.Test;
 
+import ru.sfedu.booking.exception.DataSourceException;
 import ru.sfedu.booking.model.history.HistoryContent;
 import ru.sfedu.booking.model.history.HistoryStatus;
 import ru.sfedu.booking.model.rooms.Room;
@@ -14,12 +15,8 @@ import ru.sfedu.booking.repository.MongoConnection;
 import ru.sfedu.booking.repository.TestMongo;
 import ru.sfedu.booking.utils.PropertiesConfigurationUtil;
 
-/**
- * Подключение BookingClient к MongoDB: работа с базой, запись истории, недоступный сервер, закрытие.
- */
 public class BookingClientConnectionTest {
 
-    /** Настройки, в которых порт указывает туда, где MongoDB точно нет. */
     private static class WrongPortConfig extends PropertiesConfigurationUtil {
         @Override
         public Optional<Integer> getInt(String key) {
@@ -83,10 +80,11 @@ public class BookingClientConnectionTest {
         BookingClient api = StorageTestBase.newMongoClient();
         api.close();
         Assert.assertFalse(api.isMongoAvailable());
-        Assert.assertFalse(api.addRoom(new TestEntities(api).newRoom(), TestEntities.NOW).isPresent());
-        Assert.assertTrue(api.getAvailableRooms().isEmpty());
-        Assert.assertTrue(api.rooms().findAll().isEmpty());
-        Assert.assertFalse(api.rooms().delete(1L));
+        Room room = new TestEntities(api).newRoom();
+        Assert.assertThrows(DataSourceException.class, () -> api.addRoom(room, TestEntities.NOW));
+        Assert.assertThrows(DataSourceException.class, api::getAvailableRooms);
+        Assert.assertThrows(DataSourceException.class, () -> api.rooms().findAll());
+        Assert.assertThrows(DataSourceException.class, () -> api.rooms().delete(1L));
     }
 
     @Test

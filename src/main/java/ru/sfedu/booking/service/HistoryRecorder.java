@@ -23,19 +23,28 @@ public class HistoryRecorder {
         this.repository = repository;
     }
 
-    public boolean record(String methodName, Class<?> type, Object object, HistoryStatus status) {
-        String className = type.getSimpleName();
-        try {
-            Map<String, Object> snapshot = JsonConverter.objectToMap(object);
-            removePasswordHash(snapshot);
-            boolean saved = repository.create(new HistoryContent(className, methodName, snapshot, status));
-            log.debug("record[0]: method = " + methodName + ", class = " + className + ", status = " + status
-                    + ", saved = " + saved);
-            return saved;
-        } catch (DataSourceException | ClassCastException e) {
-            log.error("record[1]: history is not saved for " + methodName + ": " + e.getMessage());
-            return false;
+    public void record(String methodName, Class<?> type, Object object, HistoryStatus status) {
+        HistoryContent content = new HistoryContent(type.getSimpleName(), methodName, snapshot(methodName, object), status);
+        if (!repository.create(content)) {
+            throw failure(methodName, null);
         }
+        log.debug("record[0]: method = " + methodName + ", class = " + type.getSimpleName() + ", status = " + status);
+    }
+
+    private Map<String, Object> snapshot(String methodName, Object object) {
+        try {
+            Map<String, Object> result = JsonConverter.objectToMap(object);
+            removePasswordHash(result);
+            return result;
+        } catch (ClassCastException e) {
+            throw failure(methodName, e);
+        }
+    }
+
+    private DataSourceException failure(String methodName, Exception cause) {
+        String message = String.format(Constants.ERROR_HISTORY, methodName);
+        log.error("failure[0]: " + message);
+        return new DataSourceException(message, cause);
     }
 
     private void removePasswordHash(Object value) {

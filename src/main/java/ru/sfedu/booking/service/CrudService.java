@@ -1,17 +1,18 @@
 package ru.sfedu.booking.service;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.apache.log4j.Logger;
 
+import ru.sfedu.booking.Constants;
 import ru.sfedu.booking.exception.DataSourceException;
 import ru.sfedu.booking.model.history.HistoryContent;
-import ru.sfedu.booking.model.history.HistoryStatus;
 import ru.sfedu.booking.repository.DataStorage;
 import ru.sfedu.booking.repository.EntityCatalog;
 import ru.sfedu.booking.repository.EntityGraph;
+import ru.sfedu.booking.repository.EntityLoader;
 import ru.sfedu.booking.repository.EntityRepository;
 import ru.sfedu.booking.repository.EntitySettings;
 import ru.sfedu.booking.repository.EntitySettings.Reference;
@@ -20,6 +21,8 @@ import ru.sfedu.booking.repository.EntitySettings.UniqueField;
 /**
  * CRUD одной сущности с проверками: правильность полей, уникальность, существование связанных записей,
  * запрет удалять то, на что ссылаются другие. Общий для всех сущностей.
+ * Пустой результат значит «данных нет» или «правила не разрешают».
+ * Сбой хранилища или истории — это всегда DataSourceException, изменения при этом отменяются.
  *
  * @param <T>  класс сущности
  * @param <ID> тип идентификатора
@@ -31,21 +34,21 @@ public class CrudService<T, ID> {
     private final DataStorage storage;
     private final EntitySettings<T, ID> settings;
     private final EntityRepository<T, ID> repository;
-    private final HistoryRecorder recorder;
+    private final AuditedExecutor executor;
     private final String name;
 
     /**
      * @param storage    хранилище
      * @param settings   настройки сущности
      * @param repository репозиторий сущности
-     * @param recorder   запись истории изменений
+     * @param executor   выполняет операцию одной транзакцией вместе с записью в историю
      */
     public CrudService(DataStorage storage, EntitySettings<T, ID> settings, EntityRepository<T, ID> repository,
-                       HistoryRecorder recorder) {
+                       AuditedExecutor executor) {
         this.storage = storage;
         this.settings = settings;
         this.repository = repository;
-        this.recorder = recorder;
+        this.executor = executor;
         this.name = settings.getType().getSimpleName();
     }
 
@@ -56,15 +59,7 @@ public class CrudService<T, ID> {
      * @return сохранённый объект или пустой Optional при отказе
      */
     public Optional<T> create(T entity) {
-        Optional<T> result;
-        try {
-            result = insert(entity);
-        } catch (DataSourceException e) {
-            log.error("create[0]: " + name + " is not created: " + e.getMessage());
-            result = Optional.empty();
-        }
-        record("create", entity, result.isPresent());
-        return result;
+        return execute("create", entity, () -> insert(entity));
     }
 
     /**
@@ -78,12 +73,8 @@ public class CrudService<T, ID> {
             log.error("findById[0]: " + name + " id is null");
             return Optional.empty();
         }
-        Optional<T> result = Optional.empty();
-        for (T entity : findAll()) {
-            if (id.equals(settings.getId(entity))) {
-                result = Optional.of(entity);
-            }
-        }
+        Optional<T> result = storage.inTransaction(() -> isHistory() ? repository.findById(id)
+                : new EntityLoader(storage).find(settings.getType(), (Long) id));
         log.debug("findById[1]: " + name + " id = " + id + ", found = " + result.isPresent());
         return result;
     }
@@ -91,17 +82,14 @@ public class CrudService<T, ID> {
     /**
      * Read: читает все сущности вместе со связанными объектами.
      *
-     * @return список объектов, при сбое хранилища пустой
+     * @return список объектов, пустой, если записей нет
+     * @throws DataSourceException если хранилище недоступно
      */
     public List<T> findAll() {
-        try {
-            List<T> result = isHistory() ? repository.findAll() : new EntityGraph(storage).all(settings.getType());
-            log.debug("findAll[0]: " + name + " count = " + result.size());
-            return result;
-        } catch (DataSourceException e) {
-            log.error("findAll[1]: " + name + " cannot be read: " + e.getMessage());
-            return new ArrayList<>();
-        }
+        List<T> result = storage.inTransaction(() -> isHistory() ? repository.findAll()
+                : new EntityGraph(storage).all(settings.getType()));
+        log.debug("findAll[0]: " + name + " count = " + result.size());
+        return result;
     }
 
     /**
@@ -109,15 +97,11 @@ public class CrudService<T, ID> {
      *
      * @param field имя поля в хранилище, например email или roomId
      * @param value искомое значение
-     * @return список найденных объектов, при сбое хранилища пустой
+     * @return список найденных объектов, пустой, если подходящих нет
+     * @throws DataSourceException если хранилище недоступно
      */
     public List<T> findByField(String field, Object value) {
-        try {
-            return repository.findByField(field, value);
-        } catch (DataSourceException e) {
-            log.error("findByField[0]: " + name + " cannot be read: " + e.getMessage());
-            return new ArrayList<>();
-        }
+        return storage.inTransaction(() -> repository.findByField(field, value));
     }
 
     /**
@@ -127,33 +111,23 @@ public class CrudService<T, ID> {
      * @return сохранённый объект или пустой Optional при отказе
      */
     public Optional<T> update(T entity) {
-        Optional<T> result;
-        try {
-            result = modify(entity);
-        } catch (DataSourceException e) {
-            log.error("update[0]: " + name + " is not updated: " + e.getMessage());
-            result = Optional.empty();
-        }
-        record("update", entity, result.isPresent());
-        return result;
+        return execute("update", entity, () -> modify(entity));
     }
 
     /**
      * Delete: удаляет сущность, если на неё никто не ссылается.
+     * Вместе с ней удаляются зависимые записи. Если любой шаг не удался, остаётся всё.
      *
      * @param id идентификатор
      * @return true — удалено, false — не найдено или удалять нельзя
+     * @throws DataSourceException при сбое, данные остаются прежними
      */
     public boolean delete(ID id) {
-        Optional<T> existing = findById(id);
-        boolean deleted = false;
-        try {
-            deleted = remove(id);
-        } catch (DataSourceException e) {
-            log.error("delete[0]: " + name + " is not deleted: " + e.getMessage());
-        }
-        record("delete", existing.orElse(null), deleted);
-        return deleted;
+        T existing = findById(id).orElse(null);
+        return execute("delete", existing, () -> {
+            Optional<T> found = findById(id);
+            return remove(id) ? found : Optional.empty();
+        }).isPresent();
     }
 
     Optional<T> insert(T entity) {
@@ -183,19 +157,20 @@ public class CrudService<T, ID> {
             return false;
         }
         EntityCatalog.LINKED.forEach(other -> removeOwned(other, id));
-        boolean deleted = repository.deleteById(id);
-        log.info("remove[1]: " + name + " id = " + id + ", deleted = " + deleted);
-        return deleted;
+        if (!repository.deleteById(id)) {
+            throw new DataSourceException(String.format(Constants.ERROR_STORAGE, "remove", name));
+        }
+        log.info("remove[1]: " + name + " id = " + id + " is deleted");
+        return true;
     }
 
     private boolean isHistory() {
         return settings.getType() == HistoryContent.class;
     }
 
-    private void record(String methodName, T entity, boolean success) {
-        if (!isHistory()) {
-            recorder.record(methodName, settings.getType(), entity, success ? HistoryStatus.SUCCESS : HistoryStatus.FAULT);
-        }
+    private Optional<T> execute(String operation, T entity, Supplier<Optional<T>> action) {
+        return isHistory() ? storage.inTransaction(action)
+                : executor.execute(operation, settings.getType(), entity, action);
     }
 
     private boolean isCorrect(T entity) {

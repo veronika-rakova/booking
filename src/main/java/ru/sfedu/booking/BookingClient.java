@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -22,7 +21,6 @@ import ru.sfedu.booking.model.bookings.BookingStatus;
 import ru.sfedu.booking.model.bookings.Review;
 import ru.sfedu.booking.model.common.PaymentMethod;
 import ru.sfedu.booking.model.history.HistoryContent;
-import ru.sfedu.booking.model.history.HistoryStatus;
 import ru.sfedu.booking.model.notifications.Notification;
 import ru.sfedu.booking.model.payments.Invoice;
 import ru.sfedu.booking.model.payments.Payment;
@@ -36,6 +34,7 @@ import ru.sfedu.booking.repository.DataStorage;
 import ru.sfedu.booking.repository.EntityCatalog;
 import ru.sfedu.booking.repository.StorageSession;
 import ru.sfedu.booking.repository.StorageType;
+import ru.sfedu.booking.service.AuditedExecutor;
 import ru.sfedu.booking.service.BookingService;
 import ru.sfedu.booking.service.CrudService;
 import ru.sfedu.booking.service.HistoryRecorder;
@@ -51,7 +50,10 @@ import ru.sfedu.booking.utils.PropertiesConfigurationUtil;
 
 /**
  * Единая точка входа в приложение. Открывает хранилище и подключение к MongoDB, даёт CRUD по всем сущностям
- * и бизнес-операции. Каждая изменяющая операция записывается в историю: SUCCESS — выполнена, FAULT — отказ.
+ * и бизнес-операции. Изменяющая операция и запись о ней в историю сохраняются вместе или не сохраняются совсем.
+ * Пустой результат значит «данных нет» или «правила не разрешают», сбой хранилища — всегда DataSourceException.
+ *
+ * <p>Статусы в истории: SUCCESS — выполнена, FAULT — отказ или сбой.</p>
  *
  * <p>Методы бывают двух видов: с id (работают с сохранёнными данными) и со списками (работают
  * с переданными объектами и ничего, кроме истории, не сохраняют).</p>
@@ -70,7 +72,7 @@ public class BookingClient implements AutoCloseable {
 
     private final StorageSession session;
     private final DataStorage storage;
-    private final HistoryRecorder recorder;
+    private final AuditedExecutor executor;
     private final StoredDataService stored;
 
     /**
@@ -122,8 +124,8 @@ public class BookingClient implements AutoCloseable {
     private BookingClient(StorageSession session) {
         this.session = session;
         this.storage = session.getStorage();
-        this.recorder = new HistoryRecorder(storage.history());
-        this.stored = new StoredDataService(storage, recorder, roomService, bookingService, paymentService,
+        this.executor = new AuditedExecutor(storage, new HistoryRecorder(storage.history()));
+        this.stored = new StoredDataService(storage, executor, roomService, bookingService, paymentService,
                 promoCodeService, reviewService);
         log.info("BookingClient[0]: application started, storage = " + session.getType());
     }
@@ -156,35 +158,15 @@ public class BookingClient implements AutoCloseable {
     }
 
     /**
-     * Выполняет изменяющую операцию: перехватывает сбой хранилища и пишет результат в историю.
+     * Выполняет чтение. Сбой хранилища не превращается в пустой результат, исключение уходит вызывающему коду.
      */
-    private <T> Optional<T> execute(String name, Class<?> type, Object request, Supplier<Optional<T>> operation) {
-        log.debug("execute[0]: " + name);
-        Optional<T> result;
-        try {
-            result = operation.get();
-        } catch (DataSourceException e) {
-            log.error("execute[1]: " + name + " failed: " + e.getMessage());
-            result = Optional.empty();
-        }
-        if (result.isPresent()) {
-            recorder.record(name, type, result.get(), HistoryStatus.SUCCESS);
-        } else {
-            recorder.record(name, type, request, HistoryStatus.FAULT);
-        }
-        return result;
-    }
-
-    /**
-     * Выполняет чтение: при сбое хранилища возвращает запасной (пустой) результат.
-     */
-    private <T> T read(String name, T fallback, Supplier<T> operation) {
+    private <T> T read(String name, Supplier<T> operation) {
         log.debug("read[0]: " + name);
         try {
-            return operation.get();
+            return storage.inTransaction(operation);
         } catch (DataSourceException e) {
             log.error("read[1]: " + name + " failed: " + e.getMessage());
-            return fallback;
+            throw e;
         }
     }
 
@@ -319,7 +301,7 @@ public class BookingClient implements AutoCloseable {
      * @return объект с методами create, findById, findAll, update, delete
      */
     public CrudService<HistoryContent, UUID> history() {
-        return new CrudService<>(storage, EntityCatalog.HISTORY, storage.history(), recorder);
+        return new CrudService<>(storage, EntityCatalog.HISTORY, storage.history(), executor);
     }
 
     /**
@@ -330,7 +312,7 @@ public class BookingClient implements AutoCloseable {
      * @return сохранённый клиент с id или пустой Optional при отказе
      */
     public Optional<Client> registerClient(Client client, LocalDateTime now) {
-        return execute("registerClient", Client.class, client, () -> stored.registerClient(client, now));
+        return executor.execute("registerClient", Client.class, client, () -> stored.registerClient(client, now));
     }
 
     /**
@@ -339,7 +321,7 @@ public class BookingClient implements AutoCloseable {
      * @return список доступных помещений
      */
     public List<Room> getAvailableRooms() {
-        return read("getAvailableRooms", new ArrayList<>(),
+        return read("getAvailableRooms",
                 () -> roomService.getAvailableRooms(stored.readAll(Room.class)));
     }
 
@@ -360,7 +342,7 @@ public class BookingClient implements AutoCloseable {
      * @return подходящие помещения
      */
     public List<Room> filterRooms(Predicate<Room> condition) {
-        return read("filterRooms", new ArrayList<>(),
+        return read("filterRooms",
                 () -> roomService.filterRooms(stored.readAll(Room.class), condition));
     }
 
@@ -382,7 +364,7 @@ public class BookingClient implements AutoCloseable {
      * @return помещения в нужном порядке
      */
     public List<Room> sortRooms(Comparator<Room> comparator) {
-        return read("sortRooms", new ArrayList<>(),
+        return read("sortRooms",
                 () -> roomService.sortRooms(stored.readAll(Room.class), comparator));
     }
 
@@ -404,8 +386,7 @@ public class BookingClient implements AutoCloseable {
      * @return помещение или пустой Optional, если его нет
      */
     public Optional<Room> getRoomInfo(Long roomId) {
-        return read("getRoomInfo", Optional.empty(),
-                () -> roomService.getRoomInfo(stored.readAll(Room.class), roomId));
+        return read("getRoomInfo", () -> stored.read(Room.class, roomId));
     }
 
     /**
@@ -427,7 +408,7 @@ public class BookingClient implements AutoCloseable {
      * @return сохранённое помещение с id или пустой Optional при отказе
      */
     public Optional<Room> addRoom(Room room, LocalDateTime now) {
-        return execute("addRoom", Room.class, room, () -> stored.addRoom(room, now));
+        return executor.execute("addRoom", Room.class, room, () -> stored.addRoom(room, now));
     }
 
     /**
@@ -439,7 +420,7 @@ public class BookingClient implements AutoCloseable {
      * @return добавленное помещение или пустой Optional при отказе
      */
     public Optional<Room> addRoom(List<Room> rooms, Room room, LocalDateTime now) {
-        return execute("addRoom", Room.class, room, () -> roomService.addRoom(rooms, room, now));
+        return executor.execute("addRoom", Room.class, room, () -> roomService.addRoom(rooms, room, now));
     }
 
     /**
@@ -449,7 +430,7 @@ public class BookingClient implements AutoCloseable {
      * @return изменённое помещение или пустой Optional при отказе
      */
     public Optional<Room> updateRoom(Room changes) {
-        return execute("updateRoom", Room.class, changes, () -> stored.updateRoom(changes));
+        return executor.execute("updateRoom", Room.class, changes, () -> stored.updateRoom(changes));
     }
 
     /**
@@ -460,7 +441,7 @@ public class BookingClient implements AutoCloseable {
      * @return изменённое помещение или пустой Optional при отказе
      */
     public Optional<Room> updateRoom(List<Room> rooms, Room changes) {
-        return execute("updateRoom", Room.class, changes, () -> roomService.updateRoom(rooms, changes));
+        return executor.execute("updateRoom", Room.class, changes, () -> roomService.updateRoom(rooms, changes));
     }
 
     /**
@@ -470,7 +451,8 @@ public class BookingClient implements AutoCloseable {
      * @return true — удалено, false — отказ
      */
     public boolean deleteRoom(Long roomId) {
-        return execute("deleteRoom", Room.class, params(Constants.FIELD_ID, roomId), () -> stored.deleteRoom(roomId)).isPresent();
+        return executor.execute("deleteRoom", Room.class, params(Constants.FIELD_ID, roomId),
+                () -> stored.deleteRoom(roomId)).isPresent();
     }
 
     /**
@@ -483,7 +465,7 @@ public class BookingClient implements AutoCloseable {
      */
     public boolean deleteRoom(List<Room> rooms, List<Booking> bookings, Long roomId) {
         Optional<Room> room = roomService.getRoomInfo(rooms, roomId);
-        return execute("deleteRoom", Room.class, params(Constants.FIELD_ID, roomId),
+        return executor.execute("deleteRoom", Room.class, params(Constants.FIELD_ID, roomId),
                 () -> roomService.deleteRoom(rooms, bookings, roomId) ? room : Optional.empty()).isPresent();
     }
 
@@ -501,7 +483,7 @@ public class BookingClient implements AutoCloseable {
     public Optional<Booking> createBooking(
             Long clientId, Long roomId, LocalDateTime start, LocalDateTime end, int attendeesCount,
             LocalDateTime now) {
-        return execute("createBooking", Booking.class, params(Constants.REF_CLIENT, clientId, Constants.REF_ROOM, roomId),
+        return executor.execute("createBooking", Booking.class, params(Constants.REF_CLIENT, clientId, Constants.REF_ROOM, roomId),
                 () -> stored.createBooking(clientId, roomId, start, end, attendeesCount, now));
     }
 
@@ -520,7 +502,7 @@ public class BookingClient implements AutoCloseable {
     public Optional<Booking> createBooking(
             List<Booking> bookings, Client client, Room room, LocalDateTime start, LocalDateTime end,
             int attendeesCount, LocalDateTime now) {
-        return execute("createBooking", Booking.class, room,
+        return executor.execute("createBooking", Booking.class, room,
                 () -> bookingService.createBooking(bookings, client, room, start, end, attendeesCount, now));
     }
 
@@ -533,7 +515,7 @@ public class BookingClient implements AutoCloseable {
      * @return новое бронирование или пустой Optional при отказе
      */
     public Optional<Booking> repeatBooking(Long bookingId, LocalDateTime newStart, LocalDateTime now) {
-        return execute("repeatBooking", Booking.class, params(Constants.FIELD_ID, bookingId),
+        return executor.execute("repeatBooking", Booking.class, params(Constants.FIELD_ID, bookingId),
                 () -> stored.repeatBooking(bookingId, newStart, now));
     }
 
@@ -548,7 +530,7 @@ public class BookingClient implements AutoCloseable {
      */
     public Optional<Booking> repeatBooking(
             List<Booking> bookings, Booking original, LocalDateTime newStart, LocalDateTime now) {
-        return execute("repeatBooking", Booking.class, original,
+        return executor.execute("repeatBooking", Booking.class, original,
                 () -> bookingService.repeatBooking(bookings, original, newStart, now));
     }
 
@@ -563,7 +545,7 @@ public class BookingClient implements AutoCloseable {
      */
     public Optional<Booking> changeBooking(
             Long bookingId, LocalDateTime newStart, LocalDateTime newEnd, LocalDateTime now) {
-        return execute("changeBooking", Booking.class, params(Constants.FIELD_ID, bookingId),
+        return executor.execute("changeBooking", Booking.class, params(Constants.FIELD_ID, bookingId),
                 () -> stored.changeBooking(bookingId, newStart, newEnd, now));
     }
 
@@ -580,7 +562,7 @@ public class BookingClient implements AutoCloseable {
     public Optional<Booking> changeBooking(
             List<Booking> bookings, Booking booking, LocalDateTime newStart, LocalDateTime newEnd,
             LocalDateTime now) {
-        return execute("changeBooking", Booking.class, booking,
+        return executor.execute("changeBooking", Booking.class, booking,
                 () -> bookingService.changeBooking(bookings, booking, newStart, newEnd, now));
     }
 
@@ -593,7 +575,7 @@ public class BookingClient implements AutoCloseable {
      * @return продлённое бронирование или пустой Optional при отказе
      */
     public Optional<Booking> extendBooking(Long bookingId, int extraHours, LocalDateTime now) {
-        return execute("extendBooking", Booking.class, params(Constants.FIELD_ID, bookingId),
+        return executor.execute("extendBooking", Booking.class, params(Constants.FIELD_ID, bookingId),
                 () -> stored.extendBooking(bookingId, extraHours, now));
     }
 
@@ -607,7 +589,7 @@ public class BookingClient implements AutoCloseable {
      * @return продлённое бронирование или пустой Optional при отказе
      */
     public Optional<Booking> extendBooking(List<Booking> bookings, Booking booking, int extraHours, LocalDateTime now) {
-        return execute("extendBooking", Booking.class, booking,
+        return executor.execute("extendBooking", Booking.class, booking,
                 () -> bookingService.extendBooking(bookings, booking, extraHours, now));
     }
 
@@ -620,7 +602,7 @@ public class BookingClient implements AutoCloseable {
      * @return отменённое бронирование или пустой Optional при отказе
      */
     public Optional<Booking> cancelBooking(Long bookingId, String reason, LocalDateTime now) {
-        return execute("cancelBooking", Booking.class, params(Constants.FIELD_ID, bookingId),
+        return executor.execute("cancelBooking", Booking.class, params(Constants.FIELD_ID, bookingId),
                 () -> stored.cancelBooking(bookingId, reason, now));
     }
 
@@ -633,7 +615,7 @@ public class BookingClient implements AutoCloseable {
      * @return отменённое бронирование или пустой Optional при отказе
      */
     public Optional<Booking> cancelBooking(Booking booking, String reason, LocalDateTime now) {
-        return execute("cancelBooking", Booking.class, booking,
+        return executor.execute("cancelBooking", Booking.class, booking,
                 () -> bookingService.cancelBooking(booking, reason, now));
     }
 
@@ -644,12 +626,7 @@ public class BookingClient implements AutoCloseable {
      * @return завершённые бронирования
      */
     public List<Booking> completeFinishedBookings(LocalDateTime now) {
-        List<Booking> completed = read("completeFinishedBookings", new ArrayList<>(),
-                () -> stored.completeFinishedBookings(now));
-        for (Booking booking : completed) {
-            recorder.record("completeFinishedBookings", Booking.class, booking, HistoryStatus.SUCCESS);
-        }
-        return completed;
+        return executor.executeAll("completeFinishedBookings", Booking.class, () -> stored.completeFinishedBookings(now));
     }
 
     /**
@@ -685,7 +662,7 @@ public class BookingClient implements AutoCloseable {
      * @return оплата со счётом или пустой Optional при отказе
      */
     public Optional<Payment> payBooking(Long bookingId, PaymentMethod requestedMethod, String code, LocalDateTime now) {
-        return execute("payBooking", Payment.class, params(Constants.FIELD_ID, bookingId),
+        return executor.execute("payBooking", Payment.class, params(Constants.FIELD_ID, bookingId),
                 () -> stored.payBooking(bookingId, requestedMethod, code, now));
     }
 
@@ -701,7 +678,7 @@ public class BookingClient implements AutoCloseable {
      */
     public Optional<Payment> payBooking(
             List<Payment> payments, Booking booking, PaymentMethod method, PromoCode promoCode, LocalDateTime now) {
-        return execute("payBooking", Payment.class, booking,
+        return executor.execute("payBooking", Payment.class, booking,
                 () -> paymentService.payBooking(payments, booking, method, promoCode, now));
     }
 
@@ -714,7 +691,7 @@ public class BookingClient implements AutoCloseable {
      * @return возврат или пустой Optional при отказе
      */
     public Optional<Refund> refundPayment(Long bookingId, String reason, LocalDateTime now) {
-        return execute("refundPayment", Refund.class, params(Constants.FIELD_ID, bookingId),
+        return executor.execute("refundPayment", Refund.class, params(Constants.FIELD_ID, bookingId),
                 () -> stored.refundPayment(bookingId, reason, now));
     }
 
@@ -727,7 +704,7 @@ public class BookingClient implements AutoCloseable {
      * @return возврат или пустой Optional при отказе
      */
     public Optional<Refund> refundPayment(Booking booking, String reason, LocalDateTime now) {
-        return execute("refundPayment", Refund.class, booking,
+        return executor.execute("refundPayment", Refund.class, booking,
                 () -> paymentService.refundPayment(booking, reason, now));
     }
 
@@ -742,7 +719,7 @@ public class BookingClient implements AutoCloseable {
      */
     public Optional<PromoCode> createPromoCode(
             String code, int discountPercent, LocalDate validFrom, LocalDate validTo) {
-        return execute("createPromoCode", PromoCode.class, params(Constants.FIELD_CODE, code),
+        return executor.execute("createPromoCode", PromoCode.class, params(Constants.FIELD_CODE, code),
                 () -> stored.createPromoCode(code, discountPercent, validFrom, validTo));
     }
 
@@ -758,7 +735,7 @@ public class BookingClient implements AutoCloseable {
      */
     public Optional<PromoCode> createPromoCode(
             List<PromoCode> promoCodes, String code, int discountPercent, LocalDate validFrom, LocalDate validTo) {
-        return execute("createPromoCode", PromoCode.class, params(Constants.FIELD_CODE, code),
+        return executor.execute("createPromoCode", PromoCode.class, params(Constants.FIELD_CODE, code),
                 () -> promoCodeService.createPromoCode(promoCodes, code, discountPercent, validFrom, validTo));
     }
 
@@ -769,7 +746,7 @@ public class BookingClient implements AutoCloseable {
      * @return отключённый промокод или пустой Optional, если его нет
      */
     public Optional<PromoCode> deactivatePromoCode(String code) {
-        return execute("deactivatePromoCode", PromoCode.class, params(Constants.FIELD_CODE, code),
+        return executor.execute("deactivatePromoCode", PromoCode.class, params(Constants.FIELD_CODE, code),
                 () -> stored.deactivatePromoCode(code));
     }
 
@@ -781,7 +758,7 @@ public class BookingClient implements AutoCloseable {
      * @return отключённый промокод или пустой Optional, если его нет
      */
     public Optional<PromoCode> deactivatePromoCode(List<PromoCode> promoCodes, String code) {
-        return execute("deactivatePromoCode", PromoCode.class, params(Constants.FIELD_CODE, code),
+        return executor.execute("deactivatePromoCode", PromoCode.class, params(Constants.FIELD_CODE, code),
                 () -> promoCodeService.deactivatePromoCode(promoCodes, code));
     }
 
@@ -792,7 +769,7 @@ public class BookingClient implements AutoCloseable {
      * @return история клиента, пустая, если клиента нет
      */
     public List<Booking> getBookingHistory(Long clientId) {
-        return read("getBookingHistory", new ArrayList<>(), () -> {
+        return read("getBookingHistory", () -> {
             Client client = stored.read(Client.class, clientId).orElse(null);
             return client == null ? new ArrayList<>() : historyService.getBookingHistory(client.getBookings(), client);
         });
@@ -862,8 +839,8 @@ public class BookingClient implements AutoCloseable {
      * @return описание или пустой Optional, если бронирования нет
      */
     public Optional<String> getBookingDetails(Long bookingId) {
-        return read("getBookingDetails", Optional.empty(),
-                () -> historyService.getBookingDetails(stored.readAll(Booking.class), bookingId));
+        return read("getBookingDetails", () -> stored.read(Booking.class, bookingId)
+                .flatMap(booking -> historyService.getBookingDetails(List.of(booking), bookingId)));
     }
 
     /**
@@ -895,7 +872,7 @@ public class BookingClient implements AutoCloseable {
      * @return true — файл записан, false — клиента нет или файл записать нельзя
      */
     public boolean exportHistoryToFile(Long clientId, String path) {
-        boolean clientExists = read("exportHistoryToFile", false, () -> stored.read(Client.class, clientId).isPresent());
+        boolean clientExists = read("exportHistoryToFile", () -> stored.read(Client.class, clientId).isPresent());
         return clientExists && historyService.exportHistoryToFile(getBookingHistory(clientId), path);
     }
 
@@ -905,7 +882,7 @@ public class BookingClient implements AutoCloseable {
      * @return название помещения → количество
      */
     public Map<String, Long> getRoomStatistics() {
-        return read("getRoomStatistics", new TreeMap<>(), () -> getRoomStatistics(stored.readAll(Booking.class)));
+        return read("getRoomStatistics", () -> getRoomStatistics(stored.readAll(Booking.class)));
     }
 
     /**
@@ -924,7 +901,7 @@ public class BookingClient implements AutoCloseable {
      * @return дата → количество
      */
     public Map<LocalDate, Long> getDateStatistics() {
-        return read("getDateStatistics", new TreeMap<>(), () -> getDateStatistics(stored.readAll(Booking.class)));
+        return read("getDateStatistics", () -> getDateStatistics(stored.readAll(Booking.class)));
     }
 
     /**
@@ -943,7 +920,7 @@ public class BookingClient implements AutoCloseable {
      * @return способ оплаты → сумма
      */
     public Map<PaymentMethod, BigDecimal> getPaymentStatistics() {
-        return read("getPaymentStatistics", new TreeMap<>(),
+        return read("getPaymentStatistics",
                 () -> getPaymentStatistics(stored.readAll(Payment.class)));
     }
 
@@ -967,7 +944,7 @@ public class BookingClient implements AutoCloseable {
      * @return отзыв или пустой Optional при отказе
      */
     public Optional<Review> leaveReview(Long bookingId, int rating, String comment, LocalDateTime now) {
-        return execute("leaveReview", Review.class, params(Constants.FIELD_ID, bookingId),
+        return executor.execute("leaveReview", Review.class, params(Constants.FIELD_ID, bookingId),
                 () -> stored.leaveReview(bookingId, rating, comment, now));
     }
 
@@ -981,7 +958,7 @@ public class BookingClient implements AutoCloseable {
      * @return отзыв или пустой Optional при отказе
      */
     public Optional<Review> leaveReview(Booking booking, int rating, String comment, LocalDateTime now) {
-        return execute("leaveReview", Review.class, booking,
+        return executor.execute("leaveReview", Review.class, booking,
                 () -> reviewService.leaveReview(booking, rating, comment, now));
     }
 
@@ -992,7 +969,7 @@ public class BookingClient implements AutoCloseable {
      * @return список отзывов
      */
     public List<Review> getRoomReviews(Long roomId) {
-        return read("getRoomReviews", new ArrayList<>(), () -> getRoomReviews(stored.readAll(Booking.class), roomId));
+        return read("getRoomReviews", () -> getRoomReviews(stored.readAll(Booking.class), roomId));
     }
 
     /**
@@ -1013,7 +990,7 @@ public class BookingClient implements AutoCloseable {
      * @return оценка или пустой Optional, если отзывов нет
      */
     public Optional<BigDecimal> getAverageRating(Long roomId) {
-        return read("getAverageRating", Optional.empty(),
+        return read("getAverageRating",
                 () -> getAverageRating(stored.readAll(Booking.class), roomId));
     }
 
@@ -1035,11 +1012,7 @@ public class BookingClient implements AutoCloseable {
      * @return созданные напоминания
      */
     public List<Notification> sendReminders(LocalDateTime now) {
-        List<Notification> sent = read("sendReminders", new ArrayList<>(), () -> stored.sendReminders(now));
-        for (Notification reminder : sent) {
-            recorder.record("sendReminders", Notification.class, reminder, HistoryStatus.SUCCESS);
-        }
-        return sent;
+        return executor.executeAll("sendReminders", Notification.class, () -> stored.sendReminders(now));
     }
 
     /**

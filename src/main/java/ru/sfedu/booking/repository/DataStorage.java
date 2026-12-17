@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import com.mongodb.client.MongoDatabase;
 
@@ -18,10 +19,12 @@ public final class DataStorage {
     private static final List<EntitySettings<?, Long>> ENTITIES = allEntities();
 
     private final Map<Class<?>, EntityRepository<?, Long>> repositories = new HashMap<>();
+    private final RollbackJournal journal = new RollbackJournal();
+    private final JdbcConnection jdbc;
     private EntityRepository<HistoryContent, UUID> history;
 
-    private DataStorage(EntityRepository<HistoryContent, UUID> history) {
-        this.history = history;
+    private DataStorage(JdbcConnection jdbc) {
+        this.jdbc = jdbc;
     }
 
     private static List<EntitySettings<?, Long>> allEntities() {
@@ -32,13 +35,15 @@ public final class DataStorage {
     }
 
     public static DataStorage mongo(MongoDatabase database, String historyCollection) {
-        DataStorage storage = new DataStorage(new MongoHistoryRepository(database, historyCollection));
+        DataStorage storage = new DataStorage(null);
+        storage.history = new MongoHistoryRepository(database, historyCollection, storage.journal);
         ENTITIES.forEach(settings -> storage.addMongo(database, settings));
         return storage;
     }
 
     public static DataStorage jdbc(JdbcConnection connection) {
-        DataStorage storage = new DataStorage(new JdbcEntityRepository<>(connection, EntityCatalog.HISTORY));
+        DataStorage storage = new DataStorage(connection);
+        storage.history = new JdbcEntityRepository<>(connection, EntityCatalog.HISTORY);
         ENTITIES.forEach(settings -> storage.addJdbc(connection, settings));
         return storage;
     }
@@ -56,8 +61,9 @@ public final class DataStorage {
     }
 
     private static DataStorage records(Function<String, RecordStore> storeFactory) {
-        DataStorage storage = new DataStorage(new RecordRepository<>(
-                storeFactory.apply(Constants.COLLECTION_HISTORY), EntityCatalog.HISTORY));
+        DataStorage storage = new DataStorage(null);
+        storage.history = new RecordRepository<>(storeFactory.apply(Constants.COLLECTION_HISTORY), EntityCatalog.HISTORY,
+                storage.journal);
         Map<String, RecordStore> stores = new HashMap<>();
         for (EntitySettings<?, Long> settings : ENTITIES) {
             storage.addRecords(stores.computeIfAbsent(settings.getCollection(), storeFactory), settings);
@@ -66,7 +72,8 @@ public final class DataStorage {
     }
 
     private <T> void addMongo(MongoDatabase database, EntitySettings<T, Long> settings) {
-        repositories.put(settings.getType(), new MongoEntityRepository<>(database, settings.getCollection(), settings));
+        repositories.put(settings.getType(),
+                new MongoEntityRepository<>(database, settings.getCollection(), settings, journal));
     }
 
     private <T> void addJdbc(JdbcConnection connection, EntitySettings<T, Long> settings) {
@@ -74,7 +81,11 @@ public final class DataStorage {
     }
 
     private <T> void addRecords(RecordStore store, EntitySettings<T, Long> settings) {
-        repositories.put(settings.getType(), new RecordRepository<>(store, settings));
+        repositories.put(settings.getType(), new RecordRepository<>(store, settings, journal));
+    }
+
+    public synchronized <R> R inTransaction(Supplier<R> action) {
+        return journal.run(() -> jdbc == null ? action.get() : jdbc.inTransaction(action));
     }
 
     @SuppressWarnings("unchecked")
@@ -84,6 +95,10 @@ public final class DataStorage {
 
     public EntityRepository<HistoryContent, UUID> history() {
         return history;
+    }
+
+    RollbackJournal journal() {
+        return journal;
     }
 
     void keepHistoryIn(EntityRepository<HistoryContent, UUID> repository) {

@@ -8,6 +8,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.apache.log4j.Logger;
 
@@ -34,6 +35,7 @@ public class JdbcConnection implements AutoCloseable {
         String password = config.getString(type.key(Constants.JDBC_PASSWORD)).orElse("");
         try {
             this.connection = DriverManager.getConnection(url.get(), user, password);
+            this.connection.setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
         } catch (SQLException e) {
             String message = String.format(Constants.ERROR_STORAGE_UNAVAILABLE, type);
             log.error("JdbcConnection[2]: " + message + ": " + e.getMessage());
@@ -70,6 +72,70 @@ public class JdbcConnection implements AutoCloseable {
 
     public Connection getConnection() {
         return connection;
+    }
+
+    public <R> R inTransaction(Supplier<R> action) {
+        if (isInTransaction()) {
+            return action.get();
+        }
+        setAutoCommit(false);
+        try {
+            R result = action.get();
+            connection.commit();
+            log.debug("inTransaction[0]: committed");
+            return result;
+        } catch (SQLException e) {
+            rollback();
+            throw transactionFailure(e);
+        } catch (RuntimeException e) {
+            rollback();
+            throw e;
+        } finally {
+            restoreAutoCommit();
+        }
+    }
+
+    private boolean isInTransaction() {
+        try {
+            if (connection.isClosed()) {
+                throw new SQLException("connection is closed");
+            }
+            return !connection.getAutoCommit();
+        } catch (SQLException e) {
+            throw transactionFailure(e);
+        }
+    }
+
+    private void setAutoCommit(boolean value) {
+        try {
+            connection.setAutoCommit(value);
+        } catch (SQLException e) {
+            throw transactionFailure(e);
+        }
+    }
+
+    private void restoreAutoCommit() {
+        try {
+            if (!connection.isClosed()) {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            log.error("restoreAutoCommit[0]: " + e.getMessage());
+        }
+    }
+
+    private void rollback() {
+        try {
+            connection.rollback();
+            log.warn("rollback[0]: changes are undone");
+        } catch (SQLException e) {
+            log.error("rollback[1]: connection is lost, the database undoes the changes itself: " + e.getMessage());
+        }
+    }
+
+    private static DataSourceException transactionFailure(SQLException cause) {
+        log.error("transactionFailure[0]: " + cause.getMessage());
+        return new DataSourceException(Constants.ERROR_TRANSACTION, cause);
     }
 
     public boolean isAvailable() {

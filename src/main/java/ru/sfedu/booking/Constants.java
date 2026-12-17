@@ -146,10 +146,18 @@ public final class Constants {
     public static final String ERROR_STORAGE = "Storage operation %s failed for collection %s";
     public static final String ERROR_MONGO_CONFIG = "MongoDB connection parameters are missing or wrong in %s";
 
+    public static final String ERROR_TRANSACTION = "Transaction failed, changes are undone";
+    public static final String ERROR_HISTORY = "History record is not saved for operation %s";
+    public static final String ERROR_STEP_REFUSED = "Operation is stopped, %s is not saved";
     public static final String ERROR_STORAGE_UNAVAILABLE = "Storage %s is not available";
     public static final String ERROR_JDBC_CONFIG = "Database address is missing in %s, key %s";
     public static final String ERROR_JDBC_SCHEMA = "Cannot create tables from %s";
     public static final String ERROR_FILES_CONFIG = "Directory for data files is missing in %s, key %s";
+
+    public static final String MESSAGE_USAGE = "Usage: java -jar booking.jar <mongo|hsql|mysql|csv|xml|memory> <operation> <data>. "
+            + "Operations: rooms; bookings <clientId>; history; statistics; registerClient <email> <name>; "
+            + "addRoom <name> <capacity> <hourlyRate>; createBooking <clientId> <roomId> <start> <hours> <people>; "
+            + "payBooking <bookingId> <CARD|SBP|BANK_TRANSFER|CASH>; cancelBooking <bookingId> <reason>; deleteRoom <roomId>";
 
     public static final String INVOICE_NUMBER_PREFIX = "INV-";
     public static final String MESSAGE_BOOKING_CONFIRMED = "Бронирование №%d подтверждено: %s, %s";

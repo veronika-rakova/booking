@@ -74,7 +74,11 @@ public final class RoomFields {
             throw wrongValue(record, field, value, null);
         }
         try {
-            return Double.parseDouble(value.trim());
+            double result = Double.parseDouble(value.trim());
+            if (Double.isFinite(result)) {
+                return result;
+            }
+            throw new NumberFormatException(value);
         } catch (NumberFormatException e) {
             throw wrongValue(record, field, value, e);
         }

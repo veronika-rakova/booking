@@ -3,7 +3,6 @@ package ru.sfedu.booking.repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.List;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -125,7 +124,6 @@ public class JdbcEntityRepositoryTest {
         Assert.assertThrows(DataSourceException.class, rooms::count);
         Assert.assertThrows(DataSourceException.class, () -> rooms.create(entities.newRoom()));
         Assert.assertThrows(DataSourceException.class, () -> rooms.deleteById(1L));
-        List<Room> viaApi = new BookingClient(storage).rooms().findAll();
-        Assert.assertTrue(viaApi.isEmpty());
+        Assert.assertThrows(DataSourceException.class, () -> new BookingClient(storage).rooms().findAll());
     }
 }

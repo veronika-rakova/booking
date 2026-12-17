@@ -18,11 +18,13 @@ public class RecordRepository<T, ID> implements EntityRepository<T, ID> {
 
     private final RecordStore store;
     private final EntitySettings<T, ID> settings;
+    private final RollbackJournal journal;
     private final String name;
 
-    public RecordRepository(RecordStore store, EntitySettings<T, ID> settings) {
+    public RecordRepository(RecordStore store, EntitySettings<T, ID> settings, RollbackJournal journal) {
         this.store = store;
         this.settings = settings;
+        this.journal = journal;
         this.name = settings.getCollection();
     }
 
@@ -42,9 +44,17 @@ public class RecordRepository<T, ID> implements EntityRepository<T, ID> {
             return false;
         }
         rows.add(settings.toRow(entity));
-        store.save(rows);
+        save(rows);
         log.info("create[2]: created in " + name + ", id = " + id);
         return true;
+    }
+
+    private void save(List<Map<String, Object>> rows) {
+        if (journal.isActive()) {
+            List<Map<String, Object>> previous = store.load();
+            journal.onRollback(() -> store.save(previous));
+        }
+        store.save(rows);
     }
 
     private ID newId(List<Map<String, Object>> rows) {
@@ -98,7 +108,7 @@ public class RecordRepository<T, ID> implements EntityRepository<T, ID> {
             return false;
         }
         rows.set(index, settings.toRow(entity));
-        store.save(rows);
+        save(rows);
         log.info("update[1]: updated in " + name + ", id = " + settings.getId(entity));
         return true;
     }
@@ -112,7 +122,7 @@ public class RecordRepository<T, ID> implements EntityRepository<T, ID> {
             return false;
         }
         rows.remove(index);
-        store.save(rows);
+        save(rows);
         log.info("deleteById[1]: deleted from " + name + ", id = " + id);
         return true;
     }
@@ -143,7 +153,11 @@ public class RecordRepository<T, ID> implements EntityRepository<T, ID> {
 
     private T toEntity(Map<String, Object> row) {
         try {
-            return settings.fromRow(row);
+            T entity = settings.fromRow(row);
+            if (settings.getId(entity) == null) {
+                throw new NumberFormatException("id is missing");
+            }
+            return entity;
         } catch (ClassCastException | NumberFormatException e) {
             throw failure("toEntity", e);
         }

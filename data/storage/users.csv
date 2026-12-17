@@ -1,0 +1,2 @@
+"id","userType","email","passwordHash","firstName","lastName","phone","dateOfBirth","registeredAt","lastLoginAt","status","isEmailVerified","loyaltyPoints","companyName","preferredPaymentMethod"
+"1","Client","vera@example.com",,"Вера",,,,"2026-12-17T21:30:28.236231368",,"ACTIVE","false","0",,
